@@ -64,8 +64,8 @@ async function operate(db, user, op, body) {
   if (op === "trip") {
     const [trip] = await rows(`SELECT (SELECT payload FROM telemetry WHERE driver=l.driver) AS telemetry,
       (SELECT coalesce(jsonb_agg(payload ORDER BY captured_at DESC),'[]') FROM
-        (SELECT payload,captured_at FROM events WHERE driver=l.driver ORDER BY captured_at DESC LIMIT 10) recent) AS events
-      FROM links l WHERE parent=$1 AND driver=$2 AND status IN ('active','removal_requested')`,[uid,body.childId]);
+        (SELECT payload,captured_at FROM events WHERE driver=l.driver AND ($3::boolean OR payload->>'kind' <> 'check_in') ORDER BY captured_at DESC LIMIT 10) recent) AS events
+      FROM links l WHERE parent=$1 AND driver=$2 AND status IN ('active','removal_requested')`,[uid,body.childId,body.includeCheckIns === true]);
     requireValue(trip,403,"Trip sharing unavailable");
     return trip;
   }
@@ -74,7 +74,7 @@ async function operate(db, user, op, body) {
     await rows("INSERT INTO devices VALUES ($1,$2) ON CONFLICT(token) DO UPDATE SET owner_uid=excluded.owner_uid",[body.token,uid]);
     return {ok:true};
   }
-  requireValue(["telemetry","safe_arrival","sos_alert","overspeed"].includes(op),404,"Unknown operation");
+  requireValue(["telemetry","safe_arrival","sos_alert","overspeed","check_in"].includes(op),404,"Unknown operation");
   const {capturedAt,latitude,longitude,speed,limit,impact,reason} = body;
   requireValue(Number.isSafeInteger(capturedAt) && range(capturedAt,1,Date.now()+300000),400,"Invalid sample time");
   if (op !== "safe_arrival") requireValue(range(latitude,-90,90) && range(longitude,-180,180),400,"Invalid coordinates");
@@ -95,7 +95,7 @@ async function operate(db, user, op, body) {
       SELECT $1,$2,l.parent,d.token FROM links l JOIN devices d ON d.owner_uid=l.parent
       WHERE l.driver=$1 AND l.status IN ('active','removal_requested')`,[uid,body.id]);
   }
-  if (op !== "overspeed") await rows(`INSERT INTO telemetry VALUES ($1,$2,$3) ON CONFLICT(driver) DO UPDATE
+  if (op !== "overspeed" && op !== "check_in") await rows(`INSERT INTO telemetry VALUES ($1,$2,$3) ON CONFLICT(driver) DO UPDATE
     SET captured_at=excluded.captured_at,payload=excluded.payload WHERE telemetry.captured_at <= excluded.captured_at`,[uid,capturedAt,payload]);
   return {ok:true};
 }

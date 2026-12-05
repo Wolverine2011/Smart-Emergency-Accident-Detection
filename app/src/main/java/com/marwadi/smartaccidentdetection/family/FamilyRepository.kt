@@ -102,6 +102,7 @@ object FamilyRepository {
                     else -> "change-link"
                 }
                 "telemetry" -> "trip-update"
+                "check_in" -> "check-in"
                 "safe_arrival" -> "trip-end"
                 "sos_alert" -> "sos"
                 "links", "trip", "device", "overspeed" -> op
@@ -134,7 +135,7 @@ object FamilyRepository {
     suspend fun call(function: String, data: Map<String, Any> = emptyMap()): Map<*, *> =
         gson.fromJson(request(function, data), Map::class.java)
 
-    suspend fun trip(driver: String): JsonObject = request("trip", mapOf("childId" to driver))
+    suspend fun trip(driver: String): JsonObject = request("trip", mapOf("childId" to driver, "includeCheckIns" to true))
 
     suspend fun finishAccountDirect(mode: String, displayName: String, phoneNum: String, accountRole: String, emailAddr: String = "") {
         val user = FirebaseAuth.getInstance().currentUser
@@ -250,6 +251,9 @@ object FamilyRepository {
             }
         } finally { eventLock.unlock() }
     }
+
+    fun checkIn(data: LiveTrackingData) = enqueue("check_in", mapOf(
+        "capturedAt" to System.currentTimeMillis(), "latitude" to data.lat, "longitude" to data.lng))
 
     fun endTrip() {
         tripGeneration++

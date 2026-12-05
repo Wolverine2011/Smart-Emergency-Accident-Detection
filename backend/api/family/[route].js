@@ -13,6 +13,7 @@ const routes = new Map([
   ["links", ["links"]],
   ["trip", ["trip"]],
   ["trip-update", ["telemetry"]],
+  ["check-in", ["check_in"]],
   ["trip-end", ["safe_arrival"]],
   ["sos", ["sos_alert"]],
   ["overspeed", ["overspeed"]],

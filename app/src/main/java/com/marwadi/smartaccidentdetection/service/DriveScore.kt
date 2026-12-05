@@ -39,8 +39,7 @@ object DriveScore {
         harshAccelerations: Int,
         harshBrakes: Int,
         overspeedSeconds: Int,
-        maxSpeedKmh: Float,
-        speedLimitKmh: Int
+        maxExcessKmh: Float
     ): Int? {
         if (distanceMetres < MIN_DISTANCE_METRES) return null
 
@@ -56,7 +55,7 @@ object DriveScore {
             (overspeedSeconds.coerceAtLeast(0) * PENALTY_PER_OVERSPEED_SECOND * distanceFactor)
                 .coerceAtMost(MAX_OVERSPEED_PENALTY)
 
-        val excessPenalty = if (maxSpeedKmh > speedLimitKmh + EXCESS_SPEED_MARGIN_KMH) {
+        val excessPenalty = if (maxExcessKmh > EXCESS_SPEED_MARGIN_KMH) {
             EXCESS_SPEED_PENALTY
         } else {
             0.0
@@ -82,7 +81,11 @@ object DriveScore {
  * Also pure: callers hand it readings, it holds no Android references. The
  * caller is responsible for feeding it on a single thread.
  */
-class TripMetricsAccumulator(private val speedLimitKmh: Int) {
+class TripMetricsAccumulator(initialLimitKmh: Int) {
+    var currentLimitKmh = initialLimitKmh
+        private set
+    private var maxExcessKmh = 0f
+    private var overspeedMillis = 0L
 
     private companion object {
         /**
@@ -106,8 +109,7 @@ class TripMetricsAccumulator(private val speedLimitKmh: Int) {
         private set
     var maxSpeedKmh: Float = 0f
         private set
-    var overspeedSeconds: Int = 0
-        private set
+    val overspeedSeconds: Int get() = (overspeedMillis / 1000).toInt()
     var harshAccelerations: Int = 0
         private set
     var harshBrakes: Int = 0
@@ -137,8 +139,10 @@ class TripMetricsAccumulator(private val speedLimitKmh: Int) {
     fun addLocationSample(
         timestampMs: Long,
         distanceSinceLastFixMetres: Float,
-        speedKmh: Float?
+        speedKmh: Float?,
+        effectiveLimitKmh: Int = currentLimitKmh
     ) {
+        currentLimitKmh = effectiveLimitKmh
         val previousTimestamp = lastFixTimestamp
         val elapsed = if (previousTimestamp == null) 0L else timestampMs - previousTimestamp
         lastFixTimestamp = timestampMs
@@ -155,8 +159,9 @@ class TripMetricsAccumulator(private val speedLimitKmh: Int) {
             if (speedKmh > maxSpeedKmh) maxSpeedKmh = speedKmh
             speedTrace.add(speedKmh)
             if (speedTrace.size > 240) speedTrace.removeAt(0)
-            if (speedKmh > speedLimitKmh && elapsed in 1..MAX_FIX_GAP_MS) {
-                overspeedSeconds += (elapsed / 1000L).toInt()
+            maxExcessKmh = maxOf(maxExcessKmh, speedKmh - currentLimitKmh)
+            if (speedKmh > currentLimitKmh && elapsed in 1..MAX_FIX_GAP_MS) {
+                overspeedMillis += elapsed
             }
         }
         lastSpeedKmh = speedKmh ?: lastSpeedKmh
@@ -212,8 +217,7 @@ class TripMetricsAccumulator(private val speedLimitKmh: Int) {
         harshAccelerations = harshAccelerations,
         harshBrakes = harshBrakes,
         overspeedSeconds = overspeedSeconds,
-        maxSpeedKmh = maxSpeedKmh,
-        speedLimitKmh = speedLimitKmh
+        maxExcessKmh = maxExcessKmh
     )
 
     /** True once there is enough distance for [score] to return a value. */

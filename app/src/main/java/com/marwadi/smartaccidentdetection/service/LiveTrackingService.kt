@@ -194,7 +194,8 @@ class LiveTrackingService : Service() {
         val travelled = previousFix?.distanceTo(location) ?: 0f
         previousFix = location
         accumulator.addLocationSample(
-            timestampMs = System.currentTimeMillis(),
+            timestampMs = data.elapsedRealtimeMillis,
+            effectiveLimitKmh = FamilyRepository.effectiveLimit(prefs.speedLimitKmh),
             distanceSinceLastFixMetres = travelled,
             speedKmh = data.speedKmh
         )
@@ -210,7 +211,9 @@ class LiveTrackingService : Service() {
                     if (!isFresh(data)) {
                         _state.value = _state.value.copy(lastMessageStatus = "Wait for a fresh GPS fix before checking in")
                     } else if (policy.checkInAllowed(SystemClock.elapsedRealtime())) {
-                        sendMessage(data!!, FamilyMessageFormatter.Kind.CHECK_IN)
+                        val fix = data ?: return@withLock
+                        if (FamilyRepository.protectedContacts().isNotEmpty()) FamilyRepository.checkIn(fix)
+                        sendMessage(fix, FamilyMessageFormatter.Kind.CHECK_IN)
                     } else {
                         _state.value = _state.value.copy(lastMessageStatus = "Wait a minute between family messages")
                     }
@@ -321,6 +324,12 @@ class LiveTrackingService : Service() {
                 .distinctBy { it.phoneNumber }
         }
         if (!started || !isFresh(data)) return
+        val cloudCheckIn = kind == FamilyMessageFormatter.Kind.CHECK_IN && FamilyRepository.protectedContacts().isNotEmpty()
+        if (contacts.isEmpty() && FamilyRepository.protectedContacts().isNotEmpty()) {
+            _state.value = _state.value.copy(lastMessageStatus = if (cloudCheckIn) "Check-in queued for the family dashboard"
+                else "Dashboard sharing enabled · no SMS recipients")
+            return
+        }
         _state.value = _state.value.copy(sendingMessage = true)
         val result = try {
             FamilySmsSender(applicationContext).send(contacts,
@@ -328,7 +337,8 @@ class LiveTrackingService : Service() {
         } catch (_: Exception) { FamilySmsSender.Result(0, contacts.size, 0, "Message failed; check SIM and SMS permission") }
         val now = System.currentTimeMillis()
         if (kind == FamilyMessageFormatter.Kind.OVERSPEED && result.sent > 0) _lastAlertSentTime.value = now
-        _state.value = _state.value.copy(sendingMessage = false, lastMessageStatus = result.detail,
+        _state.value = _state.value.copy(sendingMessage = false, lastMessageStatus =
+            if (cloudCheckIn) "Dashboard check-in queued · ${result.detail}" else result.detail,
             lastMessageAt = if (result.sent > 0) now else _state.value.lastMessageAt,
             lastOverspeedAt = _lastAlertSentTime.value)
     }
@@ -409,7 +419,7 @@ class LiveTrackingService : Service() {
             overspeedSeconds = accumulator.overspeedSeconds,
             harshEvents = accumulator.harshEvents,
             score = accumulator.score(),
-            speedLimitKmh = prefs.speedLimitKmh
+            speedLimitKmh = accumulator.currentLimitKmh
         )
         runCatching { TripHistoryStore(applicationContext).add(summary) }
         _lastCompletedTrip.value = summary

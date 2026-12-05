@@ -27,6 +27,9 @@ class FamilyActivity : AccountScreen() {
     private lateinit var status: TextView
     private val watchers = mutableListOf<Job>()
     private var linksJob: Job? = null
+    private lateinit var actionStatus: TextView
+    private var inviteCode = ""
+    private var inviteUntil = 0L
     private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,14 +42,26 @@ class FamilyActivity : AccountScreen() {
         button("Back to safety dashboard") { finish() }
 
         val intro = card()
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        if (savedInstanceState?.getString("owner") == FamilyRepository.uid) {
+            inviteCode = savedInstanceState?.getString("code").orEmpty()
+            inviteUntil = savedInstanceState?.getLong("until") ?: 0L
+        }
         if (FamilyRepository.role == "parent") {
             label("Link a family member", 21f, intro)
             label("Ask the driver to share an invitation from Profile > Family connections. Paste the code here.", 15f, intro)
             val code = field("Invitation code", parent = intro)
+            button("Paste code", intro) {
+                val pasted = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                val clean = pasted.filterNot { it.isWhitespace() || it == '-' }.uppercase()
+                if (clean.matches(Regex("[0-9A-F]{16}"))) code.setText(clean)
+                else code.error = "Copy the driver's invitation code first"
+            }
             button("Request connection", intro) { action {
                 val input = code.text.toString().filterNot { it.isWhitespace() || it == '-' }.uppercase()
                 require(input.matches(Regex("[0-9A-F]{16}"))) { "Paste the 16-character invitation code." }
                 FamilyRepository.call("redeemInvite", mapOf("code" to input))
+                FamilyRepository.connect()
                 code.text.clear()
                 "Request sent. The driver can accept it on their Family screen."
             } }
@@ -54,19 +69,44 @@ class FamilyActivity : AccountScreen() {
             label("Invite a parent", 21f, intro)
             label("Share a code, then accept the parent's request here to share trips.", 15f, intro)
             val invitation = label("", 20f, intro).apply { setTextIsSelectable(true) }
-            button("Share invitation code", intro) { action {
-                invitation.text = FamilyRepository.call("createInvite")["code"] as? String ?: error("Invitation unavailable.")
+            fun currentCode(): String = inviteCode.takeIf {
+                android.os.SystemClock.elapsedRealtime() < inviteUntil
+            }.orEmpty()
+            invitation.text = currentCode().chunked(4).joinToString(" ")
+            button("Create invitation code", intro) { action {
+                inviteCode = FamilyRepository.call("createInvite")["code"] as? String ?: error("Invitation unavailable")
+                inviteUntil = android.os.SystemClock.elapsedRealtime() + 600_000
+                invitation.text = inviteCode.chunked(4).joinToString(" ")
+                "Valid for ten minutes or one use. Copy or share this code with your parent."
+            } }
+            button("Copy code", intro) { action {
+                val current = currentCode()
+                require(current.isNotEmpty()) { "Create a new invitation code first." }
+                clipboard.setPrimaryClip(ClipData.newPlainText("Family invitation", current))
+                "Invitation code copied."
+            } }
+            button("Share code", intro) { action {
+                val current = currentCode()
+                require(current.isNotEmpty()) { "Create a new invitation code first." }
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, invitation.text.toString())
+                    putExtra(Intent.EXTRA_TEXT, current)
                 }, "Share family invitation"))
-                "Code valid for 10 minutes. Check here for the connection request."
+                "Your parent can paste the code on their Family dashboard."
             } }
         }
+        actionStatus = label("", 14f, intro).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
 
         cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; content.addView(this) }
 
         lifecycleScope.launch { FamilyRepository.status.collect { status.text = it } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("owner", FamilyRepository.uid)
+        outState.putString("code", inviteCode)
+        outState.putLong("until", inviteUntil)
     }
 
     override fun onStart() {
@@ -87,16 +127,17 @@ class FamilyActivity : AccountScreen() {
     private fun action(work: suspend () -> String) {
         if (busy) return
         busy = true
-        status.text = "Updating family connection…"
+        actionStatus.text = "Updating family connection…"
         lifecycleScope.launch {
-            try { status.text = work() }
-            catch (e: Exception) { status.text = e.localizedMessage ?: "Could not update. Check your connection." }
+            try { actionStatus.text = work() }
+            catch (e: Exception) { actionStatus.text = e.localizedMessage ?: "Could not update. Check your connection." }
             finally { busy = false }
         }
     }
 
     private fun change(link: FamilyLink, action: String, value: Int = 0) = this.action {
         FamilyRepository.call("changeLink", mapOf("id" to link.id, "action" to action, "value" to value))
+        FamilyRepository.connect()
         "Family connection updated."
     }
 
@@ -114,7 +155,7 @@ class FamilyActivity : AccountScreen() {
             label(if (parent) link.childName else link.parentName, 22f, box)
             label(if (parent) link.childPhone else link.parentPhone, 15f, box)
             label(when (link.status) {
-                "pending" -> "Pending confirmation"
+                "pending" -> if (parent) "Waiting for driver approval" else "Review this parent’s request to see your trips"
                 "removal_requested" -> "Removal requested · emergency contact remains active"
                 else -> "Linked · family speed limit ${link.speedLimit} km/h"
             }, 15f, box)
@@ -186,6 +227,7 @@ class FamilyActivity : AccountScreen() {
                         val title = when (event["kind"].asString) {
                             "sos_alert" -> "Emergency SOS"
                             "safe_arrival" -> "Trip ended"
+                            "check_in" -> "Driver checked in safe"
                             else -> "Speed alert · ${event["speed"].asDouble.toInt()} km/h · limit ${event["limit"].asInt}"
                         }
                         "$title · ${DateFormat.getDateTimeInstance().format(Date(event["capturedAt"].asLong))}"

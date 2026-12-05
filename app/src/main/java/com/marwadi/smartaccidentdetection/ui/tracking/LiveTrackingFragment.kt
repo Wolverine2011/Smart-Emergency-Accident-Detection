@@ -1,5 +1,7 @@
 package com.marwadi.smartaccidentdetection.ui.tracking
 
+import android.content.Intent
+import com.marwadi.smartaccidentdetection.ui.family.FamilyActivity
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -76,7 +78,7 @@ class LiveTrackingFragment : Fragment() {
                 LiveTrackingService.stopTracking(requireContext())
             } else if ((prefs.familyContactIds.isEmpty() && FamilyRepository.protectedContacts().isEmpty())) {
                 renderSwitch(false)
-                chooseFamily()
+                chooseFamily(startAfterSave = true)
             } else if (!ready()) {
                 renderSwitch(false)
                 permissions.launch(tripPermissions())
@@ -142,7 +144,7 @@ class LiveTrackingFragment : Fragment() {
     }
 
     private fun tripPermissions(): Array<String> {
-        val needsSms = prefs.familyContactIds.isNotEmpty() || FamilyRepository.protectedContacts().any { it.phoneNumber.isNotBlank() }
+        val needsSms = FamilyRepository.protectedContacts().isEmpty() && prefs.familyContactIds.isNotEmpty()
         val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (needsSms) permissions.add(Manifest.permission.SEND_SMS)
         return permissions.toTypedArray()
@@ -185,14 +187,20 @@ class LiveTrackingFragment : Fragment() {
             if (_binding != null) binding.tvFamilyContacts.text = selected.joinToString { it.name }.ifBlank { getString(R.string.trip_circle_empty) }
         }
     }
-    private fun chooseFamily() {
+    private fun chooseFamily(startAfterSave: Boolean = false) {
         viewLifecycleOwner.lifecycleScope.launch {
             val contacts = AppDatabase.getDatabase(requireContext()).contactDao().getActiveContacts()
             if (_binding == null) return@launch
             if (contacts.isEmpty()) {
-                MaterialAlertDialogBuilder(requireContext()).setTitle("Add your people first")
-                    .setMessage("Add an emergency contact in Contacts, then choose who should receive trip updates.")
-                    .setPositiveButton("Got it", null).show()
+                val parents = FamilyRepository.protectedContacts().joinToString { it.name }
+                val message = if (parents.isEmpty())
+                    "Connect a parent for live trip updates, or add an emergency contact in Contacts for SMS."
+                else "Your linked family receives live trip updates: $parents. Add a contact in Contacts for additional SMS recipients."
+                MaterialAlertDialogBuilder(requireContext()).setTitle("Trip sharing")
+                    .setMessage(message)
+                    .setPositiveButton("Family connections") { _, _ ->
+                        startActivity(Intent(requireContext(), FamilyActivity::class.java))
+                    }.setNegativeButton("Close", null).show()
                 return@launch
             }
             val chosen = contacts.map { it.id.toString() in prefs.familyContactIds }.toBooleanArray()
@@ -200,8 +208,14 @@ class LiveTrackingFragment : Fragment() {
                 .setMultiChoiceItems(contacts.map { "${it.name} • ${it.phoneNumber}" }.toTypedArray(), chosen) { _, index, checked -> chosen[index] = checked }
                 .setPositiveButton("Save circle") { _, _ ->
                     prefs.familyContactIds = contacts.filterIndexed { index, _ -> chosen[index] }.map { it.id.toString() }.toSet()
-                    if ((prefs.familyContactIds.isEmpty() && FamilyRepository.protectedContacts().isEmpty())) LiveTrackingService.stopTracking(requireContext())
+                    if (prefs.familyContactIds.isEmpty() && FamilyRepository.protectedContacts().isEmpty()) {
+                        LiveTrackingService.stopTracking(requireContext())
+                    } else if (startAfterSave) {
+                        if (ready()) beginTrip() else permissions.launch(tripPermissions())
+                    }
                     updateFamilyLabel()
+                }.setNeutralButton("Family connections") { _, _ ->
+                    startActivity(Intent(requireContext(), FamilyActivity::class.java))
                 }.setNegativeButton("Cancel", null).show()
         }
     }

@@ -30,6 +30,14 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
   const fix = {latitude:22,longitude:70,speed:65,limit:55,capturedAt:Date.now()};
   await run("driver","telemetry",fix);
   assert.equal((await read("parent")).telemetry.speed,65);
+  const checkIn = {id:randomUUID(),capturedAt:fix.capturedAt,latitude:22,longitude:70};
+  await run("driver","check_in",checkIn);
+  await run("driver","check_in",checkIn);
+  const dashboard = await run("parent","trip",{childId:"driver",includeCheckIns:true});
+  assert.deepEqual(dashboard.events.map(e=>e.kind),["check_in"]);
+  assert.equal(dashboard.telemetry.speed,65);
+  assert.equal((await read("parent")).events.length,0); // Older clients only understand speed, SOS and arrival.
+  await assert.rejects(run("other","trip",{childId:"driver",includeCheckIns:true}),{status:403});
   for (const kind of ["overspeed","sos_alert","safe_arrival"]) {
     const event = {...fix,id:randomUUID(),reason:"SOS",impact:4,capturedAt:fix.capturedAt+1};
     await run("driver",kind,event);
