@@ -6,8 +6,8 @@ const {operate,FamilyError} = require("../family");
 
 function firebase() {
   if (getApps().length) return getApps()[0];
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  if (!projectId) throw Error("Firebase project configuration missing");
+  // Match the Firebase Auth issuer used by the Android app unless an environment overrides it.
+  const projectId = process.env.FIREBASE_PROJECT_ID || "smartaccidentdetectionapp";
   const options = {projectId};
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
     options.credential = cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
