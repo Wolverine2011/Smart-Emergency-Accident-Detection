@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Shared-axis Z entrance: the incoming screen rises slightly and scales up
+    from just behind the plane, so switching tabs reads as moving forward rather
+    than cross-fading.
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/fast_out_slow_in">
+
+    <alpha
+        android:duration="260"
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+
+    <translate
+        android:duration="420"
+        android:fromYDelta="24dp"
+        android:toYDelta="0" />
+
+    <scale
+        android:duration="420"
+        android:fromXScale="0.96"
+        android:fromYScale="0.96"
+        android:pivotX="50%"
+        android:pivotY="55%"
+        android:toXScale="1.0"
+        android:toYScale="1.0" />
+</set>

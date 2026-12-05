@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Light palette. Every name here also exists with a dark value in values-night/colors.xml,
+    EXCEPT the "fixed_*" and SOS-screen names, which stay dark in both modes on purpose:
+    an emergency screen should be high-contrast red-on-black whatever the system theme is.
+
+    Custom views read these with ContextCompat.getColor(), so they inherit day/night for free.
+-->
+<resources>
+
+    <!-- ===== Core surfaces ===== -->
+    <color name="bg_base">#F4F6FB</color>
+    <color name="bg_elevated">#FFFFFF</color>
+
+    <!-- ===== Glass material ===== -->
+    <!-- Translucent fills layered over the aurora background. -->
+    <color name="glass_fill">#B8FFFFFF</color>
+    <color name="glass_fill_strong">#E6FFFFFF</color>
+    <!-- Inner stroke: brighter along the top edge, dimmer along the bottom. -->
+    <color name="glass_stroke_top">#FFFFFFFF</color>
+    <color name="glass_stroke_bottom">#14000000</color>
+    <color name="glass_sheen">#66FFFFFF</color>
+    <color name="glass_shadow">#14000000</color>
+
+    <!-- ===== Aurora background blobs ===== -->
+    <color name="aurora_1">#38BDF8</color>
+    <color name="aurora_2">#A78BFA</color>
+    <color name="aurora_3">#5EEAD4</color>
+
+    <!-- ===== Accents ===== -->
+    <color name="accent">#0E7490</color>
+    <color name="accent_alt">#6D28D9</color>
+    <color name="accent_soft">#E0F2FE</color>
+    <color name="text_on_accent">#FFFFFF</color>
+
+    <!-- ===== Semantic states ===== -->
+    <color name="safe">#047857</color>
+    <color name="warn">#B45309</color>
+    <color name="sos">#DC2626</color>
+
+    <!-- ===== Text ===== -->
+    <color name="text_primary">#0B1220</color>
+    <color name="text_secondary">#4A5568</color>
+    <color name="text_tertiary">#6B7688</color>
+
+    <!-- =================================================================
+         Legacy names kept so no existing layout or Kotlin reference breaks.
+         Each is re-pointed onto a role above rather than deleted.
+         ================================================================= -->
+    <color name="bg_dark">#F4F6FB</color>
+    <color name="bg_surface">#FFFFFF</color>
+    <color name="bg_card">#FFFFFF</color>
+    <color name="glass_card">#CCFFFFFF</color>
+    <color name="glass_border">#1F0B1220</color>
+
+    <color name="neon_blue">#0E7490</color>
+    <color name="neon_cyan">#0E7490</color>
+    <color name="neon_red">#DC2626</color>
+    <color name="neon_green">#047857</color>
+    <color name="neon_amber">#B45309</color>
+    <color name="neon_purple">#6D28D9</color>
+
+    <!-- text_white / text_bright are heading colours, so in light mode they are dark ink.
+         Use @color/white where a literal white is meant (e.g. label on a red button). -->
+    <color name="text_white">#0B1220</color>
+    <color name="text_bright">#0B1220</color>
+    <color name="text_medium">#4A5568</color>
+    <color name="text_dim">#6B7688</color>
+
+    <color name="sos_glow">#DC2626</color>
+    <color name="shield_glow">#0E7490</color>
+    <color name="speed_safe">#047857</color>
+    <color name="speed_danger">#DC2626</color>
+
+    <color name="primary">#0E7490</color>
+    <color name="primary_dark">#155E75</color>
+    <color name="primary_light">#E0F2FE</color>
+    <color name="primary_container">#E0F2FE</color>
+
+    <color name="sos_red">#DC2626</color>
+    <color name="sos_red_dark">#991B1B</color>
+    <color name="safe_green">#047857</color>
+    <color name="safe_green_light">#D1FAE5</color>
+    <color name="warning_amber">#B45309</color>
+    <color name="warning_amber_light">#FEF3C7</color>
+
+    <color name="background_light">#F4F6FB</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="divider">#1F0B1220</color>
+
+    <color name="sensor_normal">#047857</color>
+    <color name="sensor_caution">#B45309</color>
+    <color name="sensor_danger">#DC2626</color>
+
+    <!-- ===== Absolutes ===== -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+
+    <!-- =================================================================
+         Deliberately NOT overridden in values-night: these stay dark in both
+         modes. Crashes happen at night, and the SOS screen must read the same
+         way every time regardless of the user's theme.
+         ================================================================= -->
+    <color name="sos_background">#0A0409</color>
+    <color name="sos_surface">#1C0A12</color>
+    <color name="sos_glass_fill">#1AFFFFFF</color>
+    <color name="sos_glass_stroke">#33FF8FA3</color>
+    <color name="sos_aurora_1">#FF4D6D</color>
+    <color name="sos_aurora_2">#7C2D4A</color>
+    <color name="sos_aurora_3">#B3203A</color>
+    <color name="sos_text_primary">#FFF1F4</color>
+    <color name="sos_text_secondary">#E2A9B6</color>
+
+    <!-- Medical ID is read by a stranger holding someone else's phone: always the
+         same stark high-contrast card, never theme-dependent. -->
+    <color name="medical_bg">#FFFFFF</color>
+    <color name="medical_ink">#000000</color>
+    <color name="medical_ink_soft">#3A3A3A</color>
+    <color name="medical_band">#C81E36</color>
+    <color name="medical_band_text">#FFFFFF</color>
+
+</resources>

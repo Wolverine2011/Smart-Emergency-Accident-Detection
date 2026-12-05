@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Attributes for the hand-drawn views in ui/widget. -->
+<resources>
+
+    <declare-styleable name="GlassPanel">
+        <!-- Corner radius of the panel's rounded rect. -->
+        <attr name="glassCornerRadius" format="dimension" />
+        <!-- 0..1 multiplier on the translucent fill alpha. -->
+        <attr name="glassStrength" format="float" />
+        <!-- Plays a one-shot specular sweep the first time the panel appears. -->
+        <attr name="glassSheen" format="boolean" />
+        <!-- Optional colour wash over the fill, e.g. a red cast on SOS panels. -->
+        <attr name="glassTint" format="color" />
+        <!-- Use the fixed sos_* colours instead of the day/night glass ones. -->
+        <attr name="glassEmergency" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="AuroraView">
+        <attr name="auroraPalette" format="enum">
+            <enum name="standard" value="0" />
+            <enum name="emergency" value="1" />
+        </attr>
+        <!-- 0..1 overall opacity of the drifting blobs. -->
+        <attr name="auroraIntensity" format="float" />
+    </declare-styleable>
+
+    <declare-styleable name="RadarShieldView">
+        <attr name="radarActive" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="ScoreRingView">
+        <attr name="ringThickness" format="dimension" />
+        <attr name="ringTrackColor" format="color" />
+        <attr name="ringCaption" format="string" />
+    </declare-styleable>
+
+    <declare-styleable name="CountdownRingView">
+        <attr name="countdownRingThickness" format="dimension" />
+    </declare-styleable>
+
+    <declare-styleable name="SpeedDialView">
+        <attr name="dialMaxValue" format="integer" />
+    </declare-styleable>
+
+    <declare-styleable name="SparkLineView">
+        <attr name="sparkColor" format="color" />
+        <attr name="sparkFill" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="HoldToActivateButton">
+        <!-- Milliseconds the user must hold before the action fires. -->
+        <attr name="holdDurationMs" format="integer" />
+        <attr name="holdLabel" format="string" />
+        <attr name="holdLabelActive" format="string" />
+        <attr name="holdColor" format="color" />
+    </declare-styleable>
+
+</resources>

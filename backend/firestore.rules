@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function self(uid) { return signedIn() && request.auth.uid == uid; }
+    function linkedParent(uid) {
+      let id = request.auth.uid + '_' + uid;
+      let link = get(/databases/$(database)/documents/links/$(id)).data;
+      return link.consentVersion == 1 && link.parentId == request.auth.uid &&
+             link.childId == uid && link.status in ['active', 'removal_requested'];
+    }
+    match /links/{id} {
+      allow read: if signedIn() && (resource.data.parentId == request.auth.uid || resource.data.childId == request.auth.uid);
+    }
+    match /users/{uid} {
+      allow read: if self(uid);
+      match /devices/{device} { allow write: if self(uid); }
+      match /events/{event} {
+        allow read: if self(uid) || (signedIn() && linkedParent(uid));
+        allow create: if self(uid) && request.resource.data.kind in ['overspeed','safe_arrival','sos_alert']
+                      && request.resource.data.receivedAt == request.time;
+      }
+    }
+    match /telemetry/{uid} {
+      allow read: if self(uid) || (signedIn() && linkedParent(uid));
+      allow create, update: if self(uid) && request.resource.data.receivedAt == request.time;
+    }
+  }
+}

@@ -1,0 +1,209 @@
+package com.marwadi.smartaccidentdetection.ui.tracking
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.view.*
+import android.widget.SeekBar
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.marwadi.smartaccidentdetection.family.FamilyRepository
+import com.marwadi.smartaccidentdetection.R
+import com.marwadi.smartaccidentdetection.data.db.AppDatabase
+import com.marwadi.smartaccidentdetection.data.pref.AppPreferences
+import com.marwadi.smartaccidentdetection.databinding.FragmentLiveTrackingBinding
+import com.marwadi.smartaccidentdetection.service.LiveTrackingService
+import com.marwadi.smartaccidentdetection.ui.trip.TripSummaryActivity
+import com.marwadi.smartaccidentdetection.ui.widget.springPress
+import com.marwadi.smartaccidentdetection.ui.widget.staggerIn
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.*
+
+class LiveTrackingFragment : Fragment() {
+    private var _binding: FragmentLiveTrackingBinding? = null
+    private val binding get() = _binding!!
+    private lateinit var prefs: AppPreferences
+    private var rendering = false
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (_binding != null) {
+            if (ready()) beginTrip() else {
+                renderSwitch(false)
+                Toast.makeText(requireContext(), "Allow precise location and SMS to share your trip", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentLiveTrackingBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        prefs = AppPreferences(requireContext())
+        binding.seekSpeedLimit.progress = prefs.speedLimitKmh - 30
+        showLimit(prefs.speedLimitKmh)
+        renderSwitch(LiveTrackingService.isTracking.value)
+        binding.toggleInterval.check(when(prefs.familyUpdateIntervalMinutes) {
+            10 -> R.id.btnInterval10
+            15 -> R.id.btnInterval15
+            else -> R.id.btnInterval5
+        })
+        updateFamilyLabel()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                FamilyRepository.links.collect {
+                    showLimit(prefs.speedLimitKmh)
+                    updateFamilyLabel()
+                }
+            }
+        }
+        binding.btnChooseFamily.setOnClickListener { chooseFamily() }
+        binding.toggleInterval.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) prefs.familyUpdateIntervalMinutes = when(id) {
+                R.id.btnInterval10 -> 10
+                R.id.btnInterval15 -> 15
+                else -> 5
+            }
+        }
+        binding.switchLiveTracking.setOnCheckedChangeListener { _, checked ->
+            if (rendering) return@setOnCheckedChangeListener
+            if (!checked) {
+                LiveTrackingService.stopTracking(requireContext())
+            } else if ((prefs.familyContactIds.isEmpty() && FamilyRepository.protectedContacts().isEmpty())) {
+                renderSwitch(false)
+                chooseFamily()
+            } else if (!ready()) {
+                renderSwitch(false)
+                permissions.launch(tripPermissions())
+            } else beginTrip()
+        }
+        binding.btnCheckIn.setOnClickListener { LiveTrackingService.checkIn(requireContext()) }
+        binding.seekSpeedLimit.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                showLimit(progress + 30)
+                if (fromUser) prefs.speedLimitKmh = progress + 30
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+        listOf(binding.btnChooseFamily, binding.btnCheckIn).forEach { it.springPress() }
+        binding.trackingContent.staggerIn()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                LiveTrackingService.state.collect { state ->
+                    if (_binding == null) return@collect
+                    renderSwitch(state.tripActive)
+                    val data = state.location
+                    val fresh = state.locationFresh && LiveTrackingService.isFresh(data)
+                    val speed = if (fresh) data?.speedKmh else null
+                    binding.tvCurrentSpeed.text = speed?.toInt()?.toString() ?: getString(R.string.trip_speed_unknown)
+                    binding.speedDial.setSpeed(speed)
+                    binding.tvCurrentSpeed.setTextColor(ContextCompat.getColor(requireContext(),
+                        if (speed != null && speed > FamilyRepository.effectiveLimit(prefs.speedLimitKmh)) R.color.speed_danger else R.color.text_primary))
+                    binding.tvTripStatus.text = state.locationStatus
+                    binding.tvLiveAddress.text = if (data != null && fresh)
+                        String.format(Locale.US, "%.5f, %.5f", data.lat, data.lng) else state.locationStatus
+                    binding.tvLiveCoords.text = if (data != null)
+                        "GPS ±${data.accuracyMetres.toInt()} m • ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(data.timestamp))}" else getString(R.string.trip_coords_waiting)
+                    binding.tvLastSpeedAlert.text = if (state.sendingMessage) "Sending family update…" else state.lastMessageStatus
+                    binding.btnCheckIn.isEnabled = state.tripActive && fresh && !state.sendingMessage
+                    renderTripMetrics(state)
+                }
+            }
+        }
+        // When a trip ends, hand off to its summary once, then forget it.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                LiveTrackingService.lastCompletedTrip.collect { trip ->
+                    if (trip == null || _binding == null) return@collect
+                    LiveTrackingService.consumeLastCompletedTrip()
+                    startActivity(TripSummaryActivity.intent(requireContext(), trip))
+                }
+            }
+        }
+    }
+
+    private fun renderTripMetrics(state: com.marwadi.smartaccidentdetection.data.model.TrackingState) {
+        binding.liveScoreRing.setScore(state.driveScore)
+        binding.tvStatDistance.text = String.format(Locale.US, "%.1f km", state.distanceMetres / 1000.0)
+        binding.tvStatTopSpeed.text = String.format(Locale.US, "%d km/h", state.maxSpeedKmh.toInt())
+        binding.tvStatHarsh.text = state.harshEvents.toString()
+        val overspeed = state.overspeedSeconds
+        binding.tvStatOverspeed.text = if (overspeed >= 60) "${overspeed / 60}m ${overspeed % 60}s" else "${overspeed}s"
+        binding.speedTrace.setValues(state.speedHistory)
+        binding.speedTrace.setLineColor(ContextCompat.getColor(requireContext(),
+            if (state.maxSpeedKmh > FamilyRepository.effectiveLimit(prefs.speedLimitKmh)) R.color.warn else R.color.accent))
+    }
+
+    private fun tripPermissions(): Array<String> {
+        val needsSms = prefs.familyContactIds.isNotEmpty() || FamilyRepository.protectedContacts().any { it.phoneNumber.isNotBlank() }
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (needsSms) permissions.add(Manifest.permission.SEND_SMS)
+        return permissions.toTypedArray()
+    }
+
+    private fun ready() = tripPermissions().all {
+        ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED
+    }
+    private fun beginTrip() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val valid = FamilyRepository.protectedContacts().isNotEmpty() || AppDatabase.getDatabase(requireContext()).contactDao().getActiveContacts()
+                .any { it.id.toString() in prefs.familyContactIds }
+            if (!valid) {
+                renderSwitch(false)
+                Toast.makeText(requireContext(), "Choose at least one current family contact", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            try { LiveTrackingService.startTracking(requireContext()) }
+            catch (_: Exception) {
+                renderSwitch(false)
+                Toast.makeText(requireContext(), "Could not start trip. Check location settings.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    private fun renderSwitch(checked: Boolean) {
+        rendering = true
+        binding.switchLiveTracking.isChecked = checked
+        rendering = false
+    }
+    private fun showLimit(requestedLimit: Int) {
+        val limit = FamilyRepository.effectiveLimit(requestedLimit)
+        binding.tvSpeedLimitBadge.text = "$limit km/h"
+        binding.tvSpeedLimitValue.text = getString(R.string.trip_limit_body, limit)
+        binding.speedDial.setThreshold(limit)
+    }
+    private fun updateFamilyLabel() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val selected = FamilyRepository.protectedContacts() + AppDatabase.getDatabase(requireContext()).contactDao().getActiveContacts()
+                .filter { it.id.toString() in prefs.familyContactIds }
+            if (_binding != null) binding.tvFamilyContacts.text = selected.joinToString { it.name }.ifBlank { getString(R.string.trip_circle_empty) }
+        }
+    }
+    private fun chooseFamily() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val contacts = AppDatabase.getDatabase(requireContext()).contactDao().getActiveContacts()
+            if (_binding == null) return@launch
+            if (contacts.isEmpty()) {
+                MaterialAlertDialogBuilder(requireContext()).setTitle("Add your people first")
+                    .setMessage("Add an emergency contact in Contacts, then choose who should receive trip updates.")
+                    .setPositiveButton("Got it", null).show()
+                return@launch
+            }
+            val chosen = contacts.map { it.id.toString() in prefs.familyContactIds }.toBooleanArray()
+            MaterialAlertDialogBuilder(requireContext()).setTitle("Who gets trip updates?")
+                .setMultiChoiceItems(contacts.map { "${it.name} • ${it.phoneNumber}" }.toTypedArray(), chosen) { _, index, checked -> chosen[index] = checked }
+                .setPositiveButton("Save circle") { _, _ ->
+                    prefs.familyContactIds = contacts.filterIndexed { index, _ -> chosen[index] }.map { it.id.toString() }.toSet()
+                    if ((prefs.familyContactIds.isEmpty() && FamilyRepository.protectedContacts().isEmpty())) LiveTrackingService.stopTracking(requireContext())
+                    updateFamilyLabel()
+                }.setNegativeButton("Cancel", null).show()
+        }
+    }
+    override fun onDestroyView() { super.onDestroyView(); _binding = null }
+}

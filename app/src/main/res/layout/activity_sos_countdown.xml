@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg_dark" android:fillViewport="true" android:scrollbars="none">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp" android:paddingBottom="32dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SMART SOS  /  EMERGENCY RESPONSE" android:textSize="11sp" android:textColor="@color/neon_cyan" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:letterSpacing="0.12" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Help is on standby" android:textSize="30sp" android:textColor="@color/text_white" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:id="@+id/tvSosTitle" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="We will contact your people when the countdown ends." android:textSize="15sp" android:textColor="@color/text_medium" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:id="@+id/tvSosSubtitle" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="240dp">
+            <View android:layout_width="210dp" android:layout_height="210dp" android:id="@+id/viewSosGlowOuter" android:layout_gravity="center" android:background="@drawable/bg_sos_glow" />
+            <View android:layout_width="174dp" android:layout_height="174dp" android:id="@+id/viewSosGlowInner" android:layout_gravity="center" android:background="@drawable/bg_sos_glow" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_gravity="center">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="15" android:textSize="84sp" android:textColor="@color/text_white" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:id="@+id/tvCountdownNumber" android:gravity="center" android:fontFamily="sans-serif-light" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SECONDS" android:textSize="11sp" android:textColor="@color/text_medium" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:gravity="center" android:letterSpacing="0.15" />
+            </LinearLayout>
+        </FrameLayout>
+        <com.google.android.material.button.MaterialButton android:layout_width="match_parent" android:layout_height="64dp" android:id="@+id/btnCancelSos" android:layout_marginTop="10dp" android:text="I’m safe • cancel SOS" android:textSize="15sp" android:textAllCaps="false" app:cornerRadius="18dp" style="@style/Widget.Material3.Button" app:backgroundTint="@color/neon_cyan" android:textColor="@color/bg_dark" />
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" app:cardBackgroundColor="@color/glass_card" app:cardCornerRadius="28dp" app:cardElevation="0dp" app:strokeColor="@color/glass_border" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="22dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Possible impact" android:textSize="15sp" android:textColor="@color/text_bright" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:id="@+id/tvImpactGForce" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Finding GPS…" android:textSize="13sp" android:textColor="@color/text_medium" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:id="@+id/tvLocationDisplay" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Loading contacts…" android:textSize="13sp" android:textColor="@color/text_medium" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:id="@+id/tvContactsTarget" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</ScrollView>

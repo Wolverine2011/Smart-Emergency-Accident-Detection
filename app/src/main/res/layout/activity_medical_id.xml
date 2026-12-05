@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Emergency Medical ID.
+
+    Deliberately NOT built from the glass/aurora system: this card is read by a
+    stranger or a paramedic holding someone else's phone, often in bad light and
+    in a hurry. It is a stark white card with black text and very large type, and
+    it uses the fixed medical_* colours so it never follows the owner's dark-mode
+    preference.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/medicalScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/medical_bg"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Red band: unmistakable at arm's length. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/medical_band"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="18dp">
+
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_medical_id"
+                app:tint="@color/medical_band_text" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:letterSpacing="0.08"
+                android:text="@string/medical_band"
+                android:textColor="@color/medical_band_text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMedicalClose"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="@string/medical_close"
+                app:icon="@drawable/ic_close"
+                app:iconTint="@color/medical_band_text" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="3dp"
+                android:text="@string/medical_instruction"
+                android:textColor="@color/medical_ink"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <!-- ===== Identity ===== -->
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:text="@string/medical_name_label" />
+
+            <TextView
+                android:id="@+id/tvMedicalName"
+                style="@style/Text.Medical.Value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="32sp" />
+
+            <!-- Blood group gets the largest treatment: it is what a responder
+                 looks for first. -->
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/medical_blood_label" />
+
+            <TextView
+                android:id="@+id/tvMedicalBlood"
+                style="@style/Text.Medical.Value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/medical_band"
+                android:textSize="44sp" />
+
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/medical_notes_label" />
+
+            <TextView
+                android:id="@+id/tvMedicalNotes"
+                style="@style/Text.Medical.Value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="20sp" />
+
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/medical_vehicle_label" />
+
+            <TextView
+                android:id="@+id/tvMedicalVehicle"
+                style="@style/Text.Medical.Value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/medical_phone_label" />
+
+            <TextView
+                android:id="@+id/tvMedicalOwnPhone"
+                style="@style/Text.Medical.Value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_marginTop="24dp"
+                android:background="@color/medical_ink" />
+
+            <!-- ===== Contacts, each one tap to call ===== -->
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/medical_contacts_label" />
+
+            <LinearLayout
+                android:id="@+id/medicalContactList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tvMedicalNoContacts"
+                style="@style/Text.Medical.Value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/medical_no_contacts"
+                android:textSize="18sp"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMedicalCall108"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:layout_marginTop="22dp"
+                android:text="@string/medical_call_108"
+                android:textColor="@color/medical_band_text"
+                android:textSize="17sp"
+                app:backgroundTint="@color/medical_band"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_call"
+                app:iconGravity="textStart"
+                app:iconTint="@color/medical_band_text" />
+
+            <TextView
+                style="@style/Text.Medical.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/medical_brightness_note" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

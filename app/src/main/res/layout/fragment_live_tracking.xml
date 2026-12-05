@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/trackingContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="120dp">
+
+        <!-- ===== Header ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Text.Sos.Eyebrow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/trip_eyebrow" />
+
+            <TextView
+                style="@style/Text.Sos.Display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/trip_title" />
+
+            <TextView
+                style="@style/Text.Sos.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/trip_body" />
+        </LinearLayout>
+
+        <!-- ===== Speed hero ===== -->
+        <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:glassCornerRadius="30dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="22dp">
+
+                <TextView
+                    style="@style/Text.Sos.Eyebrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/trip_speed_eyebrow" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="240dp"
+                    android:layout_marginTop="8dp">
+
+                    <com.marwadi.smartaccidentdetection.ui.widget.SpeedDialView
+                        android:id="@+id/speedDial"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        app:dialMaxValue="160" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvCurrentSpeed"
+                            style="@style/Text.Sos.Numeral"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trip_speed_unknown"
+                            android:textSize="76sp" />
+
+                        <TextView
+                            android:id="@+id/tvSpeedUnit"
+                            style="@style/Text.Sos.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:letterSpacing="0.15"
+                            android:text="@string/trip_speed_unit"
+                            android:textAllCaps="true" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvTripStatus"
+                    style="@style/Text.Sos.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="@string/trip_off" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchLiveTracking"
+                    style="@style/Widget.Sos.Switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/trip_share_switch" />
+            </LinearLayout>
+        </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+
+        <!-- ===== Live drive score + stats ===== -->
+        <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:glassCornerRadius="30dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="22dp">
+
+                <TextView
+                    style="@style/Text.Sos.Eyebrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/trip_live_score_eyebrow" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.marwadi.smartaccidentdetection.ui.widget.ScoreRingView
+                        android:id="@+id/liveScoreRing"
+                        android:layout_width="128dp"
+                        android:layout_height="128dp"
+                        app:ringThickness="10dp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="18dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Sos.Title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trip_live_score_title" />
+
+                        <TextView
+                            style="@style/Text.Sos.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/trip_live_score_body" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 2x2 stat grid -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Sos.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trip_stat_distance" />
+
+                        <TextView
+                            android:id="@+id/tvStatDistance"
+                            style="@style/Text.Sos.Title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFeatureSettings="tnum"
+                            android:text="0.0 km" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Sos.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trip_stat_top_speed" />
+
+                        <TextView
+                            android:id="@+id/tvStatTopSpeed"
+                            style="@style/Text.Sos.Title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFeatureSettings="tnum"
+                            android:text="0 km/h" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Sos.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trip_stat_harsh" />
+
+                        <TextView
+                            android:id="@+id/tvStatHarsh"
+                            style="@style/Text.Sos.Title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFeatureSettings="tnum"
+                            android:text="0" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Sos.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trip_stat_overspeed" />
+
+                        <TextView
+                            android:id="@+id/tvStatOverspeed"
+                            style="@style/Text.Sos.Title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFeatureSettings="tnum"
+                            android:text="0s" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Sos.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="@string/trip_speed_trace" />
+
+                <com.marwadi.smartaccidentdetection.ui.widget.SparkLineView
+                    android:id="@+id/speedTrace"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="8dp"
+                    app:sparkFill="true" />
+            </LinearLayout>
+        </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+
+        <!-- ===== Family circle ===== -->
+        <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:glassCornerRadius="30dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="22dp">
+
+                <TextView
+                    style="@style/Text.Sos.Eyebrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/trip_circle_eyebrow" />
+
+                <TextView
+                    style="@style/Text.Sos.Title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/trip_circle_title" />
+
+                <TextView
+                    android:id="@+id/tvFamilyContacts"
+                    style="@style/Text.Sos.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/trip_circle_empty" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnChooseFamily"
+                    style="@style/Widget.Sos.Button.Glass"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/trip_choose_family"
+                    app:icon="@drawable/ic_contacts"
+                    app:iconGravity="textStart" />
+
+                <TextView
+                    style="@style/Text.Sos.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="@string/trip_frequency" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/toggleInterval"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnInterval5"
+                        style="@style/Widget.Sos.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/trip_interval_5" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnInterval10"
+                        style="@style/Widget.Sos.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/trip_interval_10" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnInterval15"
+                        style="@style/Widget.Sos.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/trip_interval_15" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <TextView
+                    style="@style/Text.Sos.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/trip_sms_note" />
+            </LinearLayout>
+        </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+
+        <!-- ===== Speed reminder ===== -->
+        <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:glassCornerRadius="30dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="22dp">
+
+                <TextView
+                    style="@style/Text.Sos.Eyebrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/trip_limit_eyebrow" />
+
+                <TextView
+                    android:id="@+id/tvSpeedLimitBadge"
+                    style="@style/Text.Sos.Numeral"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="60 km/h"
+                    android:textSize="40sp" />
+
+                <TextView
+                    android:id="@+id/tvSpeedLimitValue"
+                    style="@style/Text.Sos.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" />
+
+                <SeekBar
+                    android:id="@+id/seekSpeedLimit"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/trip_limit_seek_a11y"
+                    android:max="110"
+                    android:min="0"
+                    android:progress="30"
+                    android:progressBackgroundTint="@color/glass_border"
+                    android:progressTint="@color/accent"
+                    android:thumbTint="@color/accent" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/Text.Sos.Caption"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/trip_limit_range_low" />
+
+                    <TextView
+                        style="@style/Text.Sos.Caption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/trip_limit_range_high" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Sos.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/trip_limit_note" />
+            </LinearLayout>
+        </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+
+        <!-- ===== Location & check-in ===== -->
+        <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:glassCornerRadius="30dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="22dp">
+
+                <TextView
+                    style="@style/Text.Sos.Eyebrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/trip_checkin_eyebrow" />
+
+                <TextView
+                    android:id="@+id/tvLiveAddress"
+                    style="@style/Text.Sos.Title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFeatureSettings="tnum"
+                    android:text="@string/trip_checkin_waiting"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/tvLiveCoords"
+                    style="@style/Text.Sos.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/trip_coords_waiting" />
+
+                <TextView
+                    android:id="@+id/tvLastSpeedAlert"
+                    style="@style/Text.Sos.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/trip_no_messages" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCheckIn"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/trip_checkin" />
+            </LinearLayout>
+        </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+    </LinearLayout>
+</ScrollView>

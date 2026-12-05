@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart SOS Alert</string>
+    <string name="app_full_title">AI Smart Emergency Accident Detection &amp; SOS Alert</string>
+    <string name="project_subtitle">Semester 8 Major Project-II • Marwadi University</string>
+    <string name="team_credits">Developed by Pratik Chavda &amp; Hiten Rathod</string>
+    <string name="institute_name">Marwadi University, Rajkot, Gujarat</string>
+    <string name="default_web_client_id" translatable="false">243397373066-auth.apps.googleusercontent.com</string>
+
+    <string name="nav_dashboard">Monitor</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_map">Nearby</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_tracking">Trips</string>
+
+    <string name="status_protected">Protection Active</string>
+    <string name="status_protected_desc">Monitoring sensors in background.</string>
+    <string name="status_idle">Protection Disabled</string>
+    <string name="status_idle_desc">Tap to activate accident detection.</string>
+    <string name="btn_start_protection">Activate Protection</string>
+    <string name="btn_stop_protection">Deactivate Protection</string>
+    <string name="btn_manual_sos">🚨 PANIC SOS</string>
+
+    <string name="accident_detected_title">ACCIDENT DETECTED!</string>
+    <string name="accident_detected_desc">Severe impact detected. Sending SOS in:</string>
+    <string name="btn_im_safe">I AM SAFE — CANCEL</string>
+    <string name="cancel_dialog_title">Confirm Cancellation</string>
+    <string name="cancel_dialog_msg">Why are you cancelling this SOS alert?</string>
+    <string name="cancel_reason_false_alarm">False Alarm (Braking / Bump)</string>
+    <string name="cancel_reason_dropped_phone">Dropped Phone</string>
+    <string name="cancel_reason_testing">Testing / Simulation</string>
+    <string name="cancel_reason_minor">Minor (No Help Needed)</string>
+
+    <string name="contacts_title">Emergency Guardians</string>
+    <string name="contacts_empty">No emergency contacts added.\nAdd at least 1 contact to receive SOS alerts.</string>
+    <string name="add_contact">Add Guardian</string>
+    <string name="test_sms">Send Test Alert</string>
+
+    <string name="medical_id_title">First Responder Medical ID</string>
+    <string name="blood_group">Blood Group</string>
+    <string name="emergency_notes">Emergency Medical Notes</string>
+
+    <string name="simulator_title">Sensor Lab &amp; Crash Simulator</string>
+    <string name="simulator_desc">Test the accelerometer and SOS countdown safely.</string>
+    <string name="sim_trace_intro">Replay a sensor trace through the crash detector. Both scenarios include a slowing vehicle. A detected impact opens a practice countdown.</string>
+    <string name="sim_replay_crash">Replay vehicle impact</string>
+    <string name="sim_replay_drop">Replay phone drop</string>
+    <string name="sim_no_alert">Replay complete. The detector did not start SOS.</string>
+    <string name="sim_practice_alert">Replay complete. The detector started a practice countdown.</string>
+    <string name="trigger_simulated_crash">Simulate Impact</string>
+
+    <string name="google_maps_key">YOUR_GOOGLE_MAPS_API_KEY_HERE</string>
+
+    <!-- ===================== Dashboard ===================== -->
+    <string name="dash_eyebrow">Smart SOS  /  your safety companion</string>
+    <string name="dash_greeting_default">Ready for the road.</string>
+    <string name="dash_greeting_named">Hello, %1$s.</string>
+    <string name="dash_tagline">A little peace of mind. Every journey.</string>
+
+    <string name="dash_monitoring_eyebrow">Accident monitoring</string>
+    <string name="dash_monitoring_idle_title">Ready when you are</string>
+    <string name="dash_monitoring_idle_body">Start protection before your journey.</string>
+    <string name="dash_monitoring_active_title">Watching over you</string>
+    <string name="dash_monitoring_active_body">Automatic alerts need reliable GPS speed before and after an impact. Sensitivity: %1$s.</string>
+
+    <string name="dash_sos_eyebrow">Need help right now?</string>
+    <string name="dash_sos_title">Your people. One hold away.</string>
+    <string name="dash_sos_body">Hold the button to start a countdown. When it ends we text your location to every enabled contact, then request a call to the first one.</string>
+
+    <string name="dash_guardian_eyebrow">Guardian timer</string>
+    <string name="dash_guardian_title">Check in, or we alert them</string>
+    <string name="dash_guardian_body">Arm a timer before a walk home or a solo ride. Miss the check-in and the SOS countdown starts on its own.</string>
+    <string name="dash_guardian_open">Set up a check-in</string>
+    <string name="dash_guardian_armed">Checking in within %1$s</string>
+
+    <string name="dash_score_eyebrow">Drive score</string>
+    <string name="dash_score_title">How smoothly you drive</string>
+    <string name="dash_score_body">Scored from harsh braking, sharp acceleration and time above your own speed setting. Not a safety certification.</string>
+    <string name="dash_score_empty">Finish a family trip of at least 500 m to get your first score.</string>
+    <string name="dash_score_average">Average of your last %1$d trips</string>
+    <string name="dash_score_caption">AVERAGE</string>
+
+    <string name="dash_location_eyebrow">Your location</string>
+    <string name="dash_location_waiting">Waiting for a GPS fix</string>
+    <string name="dash_location_unavailable">GPS unavailable. Enable location and try outdoors.</string>
+    <string name="dash_nearby">Open nearby help &amp; maps</string>
+
+    <string name="dash_tools_eyebrow">A safe way to try it</string>
+    <string name="dash_medical_id">Medical ID</string>
+    <string name="dash_medical_id_body">For responders</string>
+    <string name="dash_sensor_lab">Sensor lab</string>
+    <string name="dash_sensor_lab_body">Practice safely</string>
+
+    <string name="dash_quick_dial">Quick dial</string>
+    <string name="dash_dial_108">108 • Medical</string>
+    <string name="dash_dial_100">100 • Police</string>
+    <string name="dash_dial_112">112 • Help</string>
+    <string name="dash_about">About this project</string>
+
+    <string name="toast_monitoring_off">Accident monitoring disabled</string>
+    <string name="toast_need_location">Allow precise location to start protection</string>
+    <string name="toast_protection_failed">Could not start protection. Check location permission.</string>
+
+    <!-- ===================== Hold-to-SOS ===================== -->
+    <string name="hold_sos_idle">Hold to start SOS</string>
+    <string name="hold_sos_active">Keep holding…</string>
+
+    <!-- ===================== Drive score widget ===================== -->
+    <string name="score_grade_excellent">Excellent</string>
+    <string name="score_grade_good">Good</string>
+    <string name="score_grade_fair">Fair</string>
+    <string name="score_grade_poor">Needs care</string>
+    <string name="score_ring_a11y">Drive score %1$d out of 100, %2$s</string>
+    <string name="score_ring_unavailable_a11y">Drive score not available yet</string>
+
+    <!-- ===================== Guardian timer ===================== -->
+    <string name="guardian_title">Guardian timer</string>
+    <string name="guardian_eyebrow">Check in, or we alert them</string>
+    <string name="guardian_intro">Arm a timer before you set off. If you do not check in before it ends, the normal SOS countdown starts — and you can still cancel it then.</string>
+    <string name="guardian_duration_label">How long do you need?</string>
+    <string name="guardian_15">15 min</string>
+    <string name="guardian_30">30 min</string>
+    <string name="guardian_60">60 min</string>
+    <string name="guardian_120">2 hours</string>
+    <string name="guardian_arm">Arm the timer</string>
+    <string name="guardian_safe">I’m safe • stop the timer</string>
+    <string name="guardian_extend">Give me 10 more minutes</string>
+    <string name="guardian_idle_state">Timer is off</string>
+    <string name="guardian_armed_state">Alerting your contacts in</string>
+    <plurals name="guardian_minutes_unit">
+        <item quantity="one">MINUTE</item>
+        <item quantity="other">MINUTES</item>
+    </plurals>
+    <string name="guardian_remaining_unit">LEFT</string>
+    <string name="guardian_inexact_warning">Android would not grant this app exact alarms, so the check-in may fire up to a minute late. Allow “Alarms &amp; reminders” in system settings for precise timing.</string>
+    <string name="guardian_exact_note">The timer keeps running if the app closes. It cannot fire while the phone is switched off.</string>
+    <string name="guardian_needs_contacts">Add an emergency contact before arming the timer — there would be nobody to alert.</string>
+
+    <string name="guardian_notification_title">Guardian timer running</string>
+    <plurals name="guardian_notification_text">
+        <item quantity="one">Check in within %1$d minute, or your contacts are alerted.</item>
+        <item quantity="other">Check in within %1$d minutes, or your contacts are alerted.</item>
+    </plurals>
+    <string name="guardian_safe_action">I’m safe</string>
+    <string name="guardian_missed_title">Check-in missed</string>
+    <string name="guardian_missed_text">SOS countdown started. Tap to cancel if you are safe.</string>
+
+    <!-- ===================== Trips ===================== -->
+    <string name="trip_eyebrow">Bring your family along</string>
+    <string name="trip_title">Every journey, closer.</string>
+    <string name="trip_body">Live GPS on your phone. Regular SMS updates for your people.</string>
+
+    <string name="trip_circle_eyebrow">Family circle</string>
+    <string name="trip_circle_title">Choose who comes along</string>
+    <string name="trip_circle_empty">No contacts chosen</string>
+    <string name="trip_choose_family">Choose family contacts</string>
+    <string name="trip_frequency">Update frequency</string>
+    <string name="trip_interval_5">5 min</string>
+    <string name="trip_interval_10">10 min</string>
+    <string name="trip_interval_15">15 min</string>
+    <string name="trip_sms_note">Texts use your SIM and may incur charges. Each map link is a location snapshot at the time it was sent, not a live map.</string>
+    <string name="trip_share_switch">Share this trip with family</string>
+
+    <string name="trip_speed_eyebrow">GPS speed</string>
+    <string name="trip_speed_unknown">—</string>
+    <string name="trip_speed_unit">km/h</string>
+    <string name="trip_off">Trip is off</string>
+
+    <string name="trip_live_score_eyebrow">This trip</string>
+    <string name="trip_live_score_title">Live drive score</string>
+    <string name="trip_live_score_body">Updates as you go. Needs at least 500 m before it can judge.</string>
+    <string name="trip_stat_distance">Distance</string>
+    <string name="trip_stat_top_speed">Top speed</string>
+    <string name="trip_stat_harsh">Harsh events</string>
+    <string name="trip_stat_overspeed">Over your limit</string>
+    <string name="trip_speed_trace">Speed trace</string>
+
+    <string name="trip_limit_eyebrow">Speed reminder</string>
+    <string name="trip_limit_body">Alert family after 10 seconds above %1$d km/h</string>
+    <string name="trip_limit_range_low">30 km/h</string>
+    <string name="trip_limit_range_high">140 km/h</string>
+    <string name="trip_limit_note">Bike and car alerts have distinct messages. Repeated alerts are limited to avoid message spam. This is your own threshold, not road speed-limit data.</string>
+    <string name="trip_limit_seek_a11y">Speed alert setting from 30 to 140 kilometres per hour</string>
+
+    <string name="trip_checkin_eyebrow">Location &amp; check-in</string>
+    <string name="trip_checkin_waiting">Start a trip to use GPS</string>
+    <string name="trip_coords_waiting">Coordinates appear after a fresh GPS fix</string>
+    <string name="trip_no_messages">No family messages sent this trip</string>
+    <string name="trip_checkin">Let family know I’m safe</string>
+
+    <!-- ===================== Trip summary ===================== -->
+    <string name="summary_eyebrow">Trip complete</string>
+    <string name="summary_title">How that went</string>
+    <string name="summary_score_caption">SCORE</string>
+    <string name="summary_duration">Duration</string>
+    <string name="summary_no_score">That trip was under 500 m, which is too short to score fairly.</string>
+    <string name="summary_done">Done</string>
+    <string name="summary_breakdown">Harsh braking and sharp acceleration are detected from the accelerometer; time over the limit is measured against your own %1$d km/h setting.</string>
+
+    <!-- ===================== Medical ID ===================== -->
+    <string name="medical_band">EMERGENCY MEDICAL ID</string>
+    <string name="medical_instruction">If this person is unresponsive, call their emergency contact below, then call 108.</string>
+    <string name="medical_name_label">Name</string>
+    <string name="medical_phone_label">Own phone</string>
+    <string name="medical_blood_label">Blood group</string>
+    <string name="medical_vehicle_label">Vehicle</string>
+    <string name="medical_notes_label">Medical notes &amp; allergies</string>
+    <string name="medical_contacts_label">Emergency contacts</string>
+    <string name="medical_not_provided">Not provided</string>
+    <string name="medical_no_contacts">No emergency contacts saved on this phone.</string>
+    <string name="medical_call_108">Call 108 — ambulance</string>
+    <string name="medical_close">Close</string>
+    <string name="medical_brightness_note">Screen stays on and bright while this card is open.</string>
+    <string name="medical_call_a11y">Call %1$s</string>
+
+    <!-- ===================== Profile ===================== -->
+    <string name="profile_eyebrow">Make it yours</string>
+    <string name="profile_title">Profile &amp; safety</string>
+    <string name="profile_body">Your details help your contacts respond faster.</string>
+    <string name="profile_id_eyebrow">Your emergency ID</string>
+    <string name="profile_hint_name">Your name</string>
+    <string name="profile_hint_phone">Your mobile number (+91)</string>
+    <string name="profile_hint_vehicle">Vehicle: bike or car</string>
+    <string name="profile_hint_blood">Blood group (optional)</string>
+    <string name="profile_hint_notes">Medical notes &amp; allergies (optional)</string>
+    <string name="profile_open_medical_id">Preview my Medical ID</string>
+    <string name="profile_invalid_phone">Enter a valid mobile number</string>
+    <string name="profile_saved">Preferences saved</string>
+
+    <string name="profile_sound_eyebrow">SOS sound</string>
+    <string name="profile_sound_title">Make yourself heard</string>
+    <string name="profile_sound_body">SOS uses the maximum available alarm volume, then restores your previous volume. Device sound policies still apply.</string>
+    <string name="profile_sound_siren">Siren</string>
+    <string name="profile_sound_alarm">Alarm</string>
+    <string name="profile_sound_rescue">Rescue</string>
+    <string name="profile_sound_pulse">Pulse</string>
+    <string name="profile_sound_preview">Preview selected sound</string>
+    <string name="profile_sound_playing">Playing preview…</string>
+    <string name="profile_sound_preview_failed">Could not play preview. Check alarm volume.</string>
+    <string name="profile_siren_switch">Play alarm during SOS</string>
+
+    <string name="profile_detection_eyebrow">Detection &amp; response</string>
+    <string name="profile_sensitivity_title">Impact sensitivity</string>
+    <string name="profile_sens_low">Low</string>
+    <string name="profile_sens_medium">Medium</string>
+    <string name="profile_sens_high">High</string>
+    <string name="profile_sens_low_value">Car / Low — 4.2G</string>
+    <string name="profile_sens_medium_value">Bike / Medium — 3.2G</string>
+    <string name="profile_sens_high_value">High sensitivity — 2.5G</string>
+
+    <string name="profile_countdown_title">Time to cancel</string>
+    <string name="profile_count_10">10 sec</string>
+    <string name="profile_count_15">15 sec</string>
+    <string name="profile_count_30">30 sec</string>
+    <string name="profile_count_value">%1$d seconds before auto-send</string>
+    <string name="profile_autocall_switch">Call first contact after countdown</string>
+    <string name="profile_autocall_note">Emergency texts go to all enabled contacts. Calls use the first contact in your list.</string>
+
+    <string name="profile_alert_settings">Lock-screen alert settings</string>
+    <string name="profile_alert_note">Allow full-screen alerts to show the SOS countdown over the lock screen. Notification permission is also needed.</string>
+    <string name="profile_save">Save my preferences</string>
+
+    <!-- ===================== Contacts ===================== -->
+    <string name="contacts_heading">Emergency guardians</string>
+    <string name="contacts_count">%1$d saved</string>
+    <string name="contacts_practice">Practice</string>
+    <string name="contacts_empty_title">No guardians yet</string>
+    <string name="contacts_empty_body">Add at least one contact who should receive your SOS alerts with your GPS location.</string>
+    <string name="contact_call">Call</string>
+    <string name="contact_remove">Remove</string>
+    <string name="dialog_contact_title">Who should we alert?</string>
+    <string name="dialog_contact_body">This person will receive automatic SMS alerts with your GPS location when an SOS is sent.</string>
+    <string name="dialog_contact_name">Full name</string>
+    <string name="dialog_contact_phone">Phone (e.g. +91 98765 43210)</string>
+    <string name="dialog_contact_relation">Relationship (e.g. Father, Friend)</string>
+
+    <!-- ===================== History ===================== -->
+    <string name="history_heading">Incident history</string>
+    <string name="history_empty_subtitle">No incidents recorded yet</string>
+    <string name="history_clear">Clear log</string>
+    <string name="history_empty_title">Nothing recorded</string>
+    <string name="history_empty_body">Detected impacts, SOS alerts and practice runs are archived here.</string>
+    <string name="history_count">%1$d recorded</string>
+    <string name="history_view_map">View on map</string>
+    <string name="history_impact">Impact %1$.1fG</string>
+    <string name="history_manual">Manual or timer SOS</string>
+    <string name="history_badge_sent">SOS SUBMITTED</string>
+    <string name="history_badge_safe">SAFE • CANCELLED</string>
+    <string name="history_badge_practice">PRACTICE</string>
+    <string name="history_badge_check">CHECK STATUS</string>
+    <string name="history_detail_sent">SMS submitted to %1$d contacts • recipient delivery unconfirmed</string>
+    <string name="history_detail_cancelled">Reason: %1$s</string>
+    <string name="history_detail_practice">Practice only. No texts or calls were made.</string>
+    <string name="history_detail_unconfirmed">No confirmed SMS submission. Check your SIM and permissions.</string>
+
+    <!-- ===================== SOS countdown ===================== -->
+    <string name="sos_eyebrow">Smart SOS  /  emergency response</string>
+    <string name="sos_seconds_label">SECONDS</string>
+    <string name="sos_cancel">I’m safe • cancel SOS</string>
+    <string name="sos_call_108">Call 108</string>
+    <string name="sos_done">Done</string>
+
+    <!-- ===================== Shared ===================== -->
+    <string name="common_close">Close</string>
+    <string name="aurora_decoration_a11y">Decorative animated background</string>
+</resources>

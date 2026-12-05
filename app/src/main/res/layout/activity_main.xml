@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    App shell. The aurora is full-bleed behind everything, including under the
+    status and navigation bars, so the colour field is never clipped by a
+    padded root. MainActivity applies window insets to the fragment container
+    and the nav panel individually instead.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_base">
+
+    <com.marwadi.smartaccidentdetection.ui.widget.AuroraView
+        android:id="@+id/aurora"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:auroraIntensity="0.9"
+        app:auroraPalette="standard" />
+
+    <FrameLayout
+        android:id="@+id/fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Floating glass bar. Children clear it via each screen's bottom padding. -->
+    <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+        android:id="@+id/navPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="10dp"
+        app:glassCornerRadius="30dp"
+        app:glassSheen="false"
+        app:glassStrength="1.25">
+
+        <com.marwadi.smartaccidentdetection.ui.widget.LiquidNavBar
+            android:id="@+id/liquidNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp" />
+    </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+
+</FrameLayout>

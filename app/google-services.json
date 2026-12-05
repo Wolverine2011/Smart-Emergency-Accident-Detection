@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "243397373066",
+    "project_id": "smartaccidentdetectionapp",
+    "storage_bucket": "smartaccidentdetectionapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:243397373066:android:435809fc4d05880e5d1173",
+        "android_client_info": {
+          "package_name": "com.marwadi.smartaccidentdetection"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "243397373066-hljbqob2bkphi2ai3d3olvdad231pqv2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.marwadi.smartaccidentdetection",
+            "certificate_hash": "a2612943a407231d5af6c1bb9edc4fddf419dc41"
+          }
+        },
+        {
+          "client_id": "243397373066-s5cn86rqjs2vh35tpjb80tao6ae5s631.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtinnGiH0SJwYUxJmp-0EZUUtodZL14Ic"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "243397373066-s5cn86rqjs2vh35tpjb80tao6ae5s631.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

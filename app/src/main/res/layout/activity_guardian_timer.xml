@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_base">
+
+    <com.marwadi.smartaccidentdetection.ui.widget.AuroraView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:auroraIntensity="0.85" />
+
+    <ScrollView
+        android:id="@+id/guardianScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/guardianContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="32dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.Sos.Eyebrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/guardian_title" />
+
+                    <TextView
+                        style="@style/Text.Sos.Display"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/guardian_eyebrow"
+                        android:textSize="28sp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuardianClose"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/common_close"
+                    app:icon="@drawable/ic_close"
+                    app:iconTint="@color/text_secondary" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Text.Sos.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/guardian_intro" />
+
+            <!-- ===== Live countdown ===== -->
+            <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                app:glassCornerRadius="30dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="22dp">
+
+                    <TextView
+                        android:id="@+id/tvGuardianStateLabel"
+                        style="@style/Text.Sos.Eyebrow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="@string/guardian_idle_state" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="240dp"
+                        android:layout_marginTop="10dp">
+
+                        <com.marwadi.smartaccidentdetection.ui.widget.CountdownRingView
+                            android:id="@+id/guardianRing"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            app:countdownRingThickness="11dp" />
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvGuardianRemaining"
+                                style="@style/Text.Sos.Numeral"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:text="30"
+                                android:textSize="64sp" />
+
+                            <TextView
+                                android:id="@+id/tvGuardianUnit"
+                                style="@style/Text.Sos.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:gravity="center"
+                                android:letterSpacing="0.15"
+                                android:text="@string/guardian_30"
+                                android:textAllCaps="true" />
+                        </LinearLayout>
+                    </FrameLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuardianArm"
+                        android:layout_width="match_parent"
+                        android:layout_height="58dp"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/guardian_arm" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuardianExtend"
+                        style="@style/Widget.Sos.Button.Glass"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/guardian_extend"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+
+            <!-- ===== Duration picker ===== -->
+            <com.marwadi.smartaccidentdetection.ui.widget.GlassPanel
+                android:id="@+id/cardGuardianDuration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:glassCornerRadius="30dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="22dp">
+
+                    <TextView
+                        style="@style/Text.Sos.Eyebrow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/guardian_duration_label" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/toggleGuardianDuration"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnGuardian15"
+                            style="@style/Widget.Sos.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/guardian_15" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnGuardian30"
+                            style="@style/Widget.Sos.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/guardian_30" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnGuardian60"
+                            style="@style/Widget.Sos.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/guardian_60" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnGuardian120"
+                            style="@style/Widget.Sos.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/guardian_120" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <TextView
+                        android:id="@+id/tvGuardianNote"
+                        style="@style/Text.Sos.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/guardian_exact_note" />
+                </LinearLayout>
+            </com.marwadi.smartaccidentdetection.ui.widget.GlassPanel>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

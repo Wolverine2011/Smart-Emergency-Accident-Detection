@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Declares the five navigation destination ids.
+
+    The bar itself is now the custom LiquidNavBar, which is configured from
+    MainActivity rather than inflated from a menu, but these ids remain the
+    single place the destinations are defined — MainActivity maps them to
+    fragments and LiquidNavBar hands them back on selection.
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_dashboard"
+        android:icon="@drawable/ic_shield"
+        android:title="@string/nav_dashboard" />
+    <item
+        android:id="@+id/nav_contacts"
+        android:icon="@drawable/ic_contacts"
+        android:title="@string/nav_contacts" />
+    <item
+        android:id="@+id/nav_tracking"
+        android:icon="@drawable/ic_map"
+        android:title="@string/nav_tracking" />
+    <item
+        android:id="@+id/nav_history"
+        android:icon="@drawable/ic_history"
+        android:title="@string/nav_history" />
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_profile"
+        android:title="@string/nav_profile" />
+</menu>

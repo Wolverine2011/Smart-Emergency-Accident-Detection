@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ============================================================
+         Base theme. DayNight: colours resolve from values/colors.xml
+         or values-night/colors.xml automatically.
+         System bars are transparent; activities call enableEdgeToEdge()
+         so the aurora background runs under them.
+         ============================================================ -->
+    <style name="Theme.SmartAccidentDetection" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">@color/text_on_accent</item>
+        <item name="colorPrimaryContainer">@color/accent_soft</item>
+        <item name="colorOnPrimaryContainer">@color/accent</item>
+        <item name="colorSecondary">@color/accent_alt</item>
+        <item name="colorOnSecondary">@color/text_on_accent</item>
+        <item name="colorSecondaryContainer">@color/glass_fill_strong</item>
+        <item name="colorError">@color/sos</item>
+        <item name="colorOnError">@color/white</item>
+        <item name="colorSurface">@color/bg_elevated</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/glass_fill_strong</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/glass_border</item>
+        <item name="android:colorBackground">@color/bg_base</item>
+        <item name="android:windowBackground">@color/bg_base</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_tertiary</item>
+        <item name="android:fontFamily">sans-serif</item>
+
+        <!-- Edge-to-edge: bars are drawn by the app, not the system.
+             The bool flips in values-night so status-bar icons stay legible,
+             which avoids duplicating this whole theme in a night file. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+
+        <!-- Material components pick these up app-wide. -->
+        <item name="materialButtonStyle">@style/Widget.Sos.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Sos.Button.Glass</item>
+        <item name="textInputStyle">@style/Widget.Sos.TextField</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Sos.Dialog</item>
+    </style>
+
+    <!-- ============================================================
+         Full-screen SOS countdown. Always dark red, in both modes:
+         crashes happen at night and this screen must read identically
+         every time. Its colours come from the sos_* names, which
+         values-night deliberately does not override.
+         ============================================================ -->
+    <style name="Theme.SmartAccidentDetection.SosAlert" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/sos</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSurface">@color/sos_surface</item>
+        <item name="colorOnSurface">@color/sos_text_primary</item>
+        <item name="colorError">@color/sos</item>
+        <item name="android:colorBackground">@color/sos_background</item>
+        <item name="android:windowBackground">@color/sos_background</item>
+        <item name="android:textColorPrimary">@color/sos_text_primary</item>
+        <item name="android:textColorSecondary">@color/sos_text_secondary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- ============================================================
+         Medical ID. Always a stark light card: it is read by a stranger
+         or paramedic holding someone else's phone, so it must never
+         follow the owner's dark-mode preference.
+         ============================================================ -->
+    <style name="Theme.SmartAccidentDetection.MedicalId" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/medical_band</item>
+        <item name="colorOnPrimary">@color/medical_band_text</item>
+        <item name="android:colorBackground">@color/medical_bg</item>
+        <item name="android:windowBackground">@color/medical_bg</item>
+        <item name="android:textColorPrimary">@color/medical_ink</item>
+        <item name="android:textColorSecondary">@color/medical_ink_soft</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- ============================================================
+         Type scale. Display sizes use negative tracking and light
+         weight for the large-numeral look; eyebrows use wide tracking.
+         ============================================================ -->
+    <style name="Text.Sos" parent="">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="Text.Sos.Eyebrow">
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.14</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <style name="Text.Sos.Display">
+        <item name="android:textSize">34sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:lineSpacingMultiplier">1.05</item>
+    </style>
+
+    <!-- Tabular figures keep live numbers from jittering as digits change. -->
+    <style name="Text.Sos.Numeral">
+        <item name="android:textSize">72sp</item>
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:fontFeatureSettings">"tnum"</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="Text.Sos.Title">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+
+    <style name="Text.Sos.Body">
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+    </style>
+
+    <style name="Text.Sos.Caption">
+        <item name="android:textColor">@color/text_tertiary</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <!-- ============================================================
+         Medical ID type. Fixed ink colours, large sizes, no theming:
+         optimised for a stranger reading it quickly in poor light.
+         ============================================================ -->
+    <style name="Text.Medical.Label" parent="">
+        <item name="android:textColor">@color/medical_ink_soft</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <style name="Text.Medical.Value" parent="">
+        <item name="android:textColor">@color/medical_ink</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <!-- ============================================================
+         Controls
+         ============================================================ -->
+    <style name="Widget.Sos.Button" parent="Widget.Material3.Button">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="backgroundTint">@color/accent</item>
+        <item name="android:textColor">@color/text_on_accent</item>
+        <item name="iconTint">@color/text_on_accent</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <style name="Widget.Sos.Button.Glass" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="backgroundTint">@color/glass_fill</item>
+        <item name="strokeColor">@color/glass_border</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="iconTint">@color/accent</item>
+    </style>
+
+    <style name="Widget.Sos.Button.Danger" parent="Widget.Sos.Button">
+        <item name="backgroundTint">@color/sos</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="iconTint">@color/white</item>
+    </style>
+
+    <style name="Widget.Sos.TextField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">16dp</item>
+        <item name="boxCornerRadiusTopEnd">16dp</item>
+        <item name="boxCornerRadiusBottomStart">16dp</item>
+        <item name="boxCornerRadiusBottomEnd">16dp</item>
+        <item name="boxStrokeColor">@color/glass_border</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="hintTextColor">@color/accent</item>
+        <item name="android:textColorHint">@color/text_tertiary</item>
+    </style>
+
+    <style name="Widget.Sos.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+    </style>
+
+    <!-- Segmented control: one row of buttons behaving like an iOS segment picker. -->
+    <style name="Widget.Sos.Segment" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="strokeColor">@color/glass_border</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="ThemeOverlay.Sos.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/bg_elevated</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Sos.Dialog</item>
+    </style>
+
+    <style name="ShapeAppearance.Sos.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Sos.Pill" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Base backdrop used behind screens that do not host an AuroraView, and as the
+    window background underneath one while it inflates. A real gradient now, not
+    the flat <solid> this file used to hold despite its name.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="290"
+        android:startColor="@color/bg_base"
+        android:centerColor="@color/bg_elevated"
+        android:endColor="@color/bg_base"
+        android:type="linear" />
+</shape>

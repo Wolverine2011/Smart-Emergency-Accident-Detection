@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Dark palette. Overrides only the names whose value should change at night.
+    Names absent here (sos_*, medical_*, white, black) deliberately keep their
+    values/colors.xml value in both modes.
+-->
+<resources>
+
+    <!-- ===== Core surfaces ===== -->
+    <color name="bg_base">#05060A</color>
+    <color name="bg_elevated">#0C0E14</color>
+
+    <!-- ===== Glass material ===== -->
+    <color name="glass_fill">#14FFFFFF</color>
+    <color name="glass_fill_strong">#1FFFFFFF</color>
+    <color name="glass_stroke_top">#33FFFFFF</color>
+    <color name="glass_stroke_bottom">#0FFFFFFF</color>
+    <color name="glass_sheen">#2EFFFFFF</color>
+    <color name="glass_shadow">#66000000</color>
+
+    <!-- ===== Aurora background blobs ===== -->
+    <color name="aurora_1">#0EA5E9</color>
+    <color name="aurora_2">#7C3AED</color>
+    <color name="aurora_3">#06B6D4</color>
+
+    <!-- ===== Accents ===== -->
+    <color name="accent">#22D3EE</color>
+    <color name="accent_alt">#8B5CF6</color>
+    <color name="accent_soft">#164E63</color>
+    <color name="text_on_accent">#05060A</color>
+
+    <!-- ===== Semantic states ===== -->
+    <color name="safe">#34D399</color>
+    <color name="warn">#FBBF24</color>
+    <color name="sos">#FF4D6D</color>
+
+    <!-- ===== Text ===== -->
+    <color name="text_primary">#F5F7FA</color>
+    <color name="text_secondary">#A8B2C4</color>
+    <color name="text_tertiary">#78839A</color>
+
+    <!-- ===== Legacy names, re-pointed ===== -->
+    <color name="bg_dark">#05060A</color>
+    <color name="bg_surface">#0C0E14</color>
+    <color name="bg_card">#141822</color>
+    <color name="glass_card">#14FFFFFF</color>
+    <color name="glass_border">#2EFFFFFF</color>
+
+    <color name="neon_blue">#22D3EE</color>
+    <color name="neon_cyan">#22D3EE</color>
+    <color name="neon_red">#FF4D6D</color>
+    <color name="neon_green">#34D399</color>
+    <color name="neon_amber">#FBBF24</color>
+    <color name="neon_purple">#8B5CF6</color>
+
+    <color name="text_white">#F5F7FA</color>
+    <color name="text_bright">#F5F7FA</color>
+    <color name="text_medium">#A8B2C4</color>
+    <color name="text_dim">#78839A</color>
+
+    <color name="sos_glow">#FF4D6D</color>
+    <color name="shield_glow">#22D3EE</color>
+    <color name="speed_safe">#34D399</color>
+    <color name="speed_danger">#FF4D6D</color>
+
+    <color name="primary">#22D3EE</color>
+    <color name="primary_dark">#0E7490</color>
+    <color name="primary_light">#141822</color>
+    <color name="primary_container">#141822</color>
+
+    <color name="sos_red">#FF4D6D</color>
+    <color name="sos_red_dark">#B3203A</color>
+    <color name="safe_green">#34D399</color>
+    <color name="safe_green_light">#0C2B21</color>
+    <color name="warning_amber">#FBBF24</color>
+    <color name="warning_amber_light">#2E2410</color>
+
+    <color name="background_light">#05060A</color>
+    <color name="surface_card">#0C0E14</color>
+    <color name="divider">#2EFFFFFF</color>
+
+    <color name="sensor_normal">#34D399</color>
+    <color name="sensor_caution">#FBBF24</color>
+    <color name="sensor_danger">#FF4D6D</color>
+
+</resources>
