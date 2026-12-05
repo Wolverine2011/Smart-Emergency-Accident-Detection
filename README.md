@@ -10,7 +10,7 @@ Android application for sensor-based accident monitoring, emergency contacts, SO
 - At expiry, SOS requests a fresh GPS fix, submits texts to enabled emergency contacts, then requests a call to the first valid contact when automatic calling is enabled. If no fix arrives within approximately eight seconds, the text explicitly says GPS is unavailable. Carrier submission, failure, and missing confirmation are shown separately; recipient delivery is never assumed. History retains the result.
 - New contacts default to +91. Local Indian mobile numbers are normalized and validated; explicit international country codes are retained. The two exact sample contacts seeded by the old app are removed once.
 - Family trips show live location and GPS speed on this device, with chosen family contacts, 5/10/15 minute SMS updates, and an “I’m safe” check-in. Sustained overspeed needs ten seconds of reliable GPS samples. Bike and car messages differ, with a five-minute cooldown and a return below the threshold before another overspeed alert.
-- Family map links are timestamped SMS snapshots, **not a remotely updating live map**. A hosted family viewer/backend has not been added.
+- SMS map links show the location at the time of the message. The family dashboard reads current trip data from the Vercel and Neon backend. See [Family API deployment](backend/README.md) for setup and migration instructions.
 - Practice SOS and crash simulation do not send texts or make calls. Nearby location sharing no longer substitutes sample coordinates when GPS is unavailable.
 
 ## Use

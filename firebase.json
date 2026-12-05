@@ -9,21 +9,12 @@
   "firestore": {
     "rules": "backend/firestore.rules"
   },
-  "functions": [
-    {
-      "source": "backend",
-      "codebase": "family"
-    }
-  ],
   "emulators": {
     "auth": {
       "port": 9099
     },
     "firestore": {
       "port": 8080
-    },
-    "functions": {
-      "port": 5001
     },
     "ui": {
       "enabled": false

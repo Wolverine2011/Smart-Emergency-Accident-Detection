@@ -8,3 +8,7 @@ local.properties
 scratch/
 tmp/
 artifacts/
+node_modules/
+.env
+.env.*
+.vercel/

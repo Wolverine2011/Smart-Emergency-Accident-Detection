@@ -1,0 +1,45 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {randomUUID} = require("node:crypto");
+const {PGlite} = require("@electric-sql/pglite");
+const {migrate} = require("../migrate");
+const {operate} = require("../family");
+
+test("accounts, single-use invitations, consent, trip events and removal",async t => {
+  const pg = new PGlite();
+  t.after(()=>pg.close());
+  // pg supports a multi-statement SQL migration, PGlite uses exec for that operation.
+  const migrateOnce = () => pg.transaction(tx=>migrate({query:(sql,params)=>
+    sql.trimStart().startsWith("CREATE TABLE ") && !sql.includes("schema_migrations") ? tx.exec(sql) : tx.query(sql,params)}));
+  await migrateOnce();
+  await migrateOnce();
+  const run = (uid,op,data={}) => pg.transaction(tx=>operate(tx,{uid},op,data));
+  for (const [uid,role] of [["driver","normal"],["parent","parent"],["other","parent"]])
+    await run(uid,"finishAccount",{mode:"register",role,name:uid});
+  assert.equal((await run("driver","finishAccount",{mode:"login"})).role,"normal");
+  const {code} = await run("driver","createInvite");
+  await assert.rejects(run("driver","createInvite"),{status:429});
+  const {id} = await run("parent","redeemInvite",{code});
+  await assert.rejects(run("other","redeemInvite",{code}),{status:404});
+  const read = uid=>run(uid,"trip",{childId:"driver"});
+  await assert.rejects(read("parent"),{status:403});
+  await assert.rejects(run("parent","changeLink",{id,action:"accept"}),{status:403});
+  await run("driver","changeLink",{id,action:"accept"});
+  await run("parent","changeLink",{id,action:"setLimit",value:55});
+  assert.equal((await run("driver","links")).links[0].speedLimit,55);
+  const fix = {latitude:22,longitude:70,speed:65,limit:55,capturedAt:Date.now()};
+  await run("driver","telemetry",fix);
+  assert.equal((await read("parent")).telemetry.speed,65);
+  for (const kind of ["overspeed","sos_alert","safe_arrival"]) {
+    const event = {...fix,id:randomUUID(),reason:"SOS",impact:4,capturedAt:fix.capturedAt+1};
+    await run("driver",kind,event);
+    await run("driver",kind,event);
+  }
+  await run("driver","telemetry",fix);
+  assert.equal((await read("parent")).telemetry.active,false);
+  assert.equal((await read("parent")).events.length,3);
+  await assert.rejects(read("other"),{status:403});
+  await run("driver","changeLink",{id,action:"requestRemoval"});
+  await run("parent","changeLink",{id,action:"approveRemoval"});
+  await assert.rejects(read("parent"),{status:403});
+});

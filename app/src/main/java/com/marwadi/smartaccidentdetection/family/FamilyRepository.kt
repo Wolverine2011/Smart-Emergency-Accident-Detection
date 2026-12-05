@@ -4,7 +4,13 @@ import android.content.Context
 import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.*
+import com.marwadi.smartaccidentdetection.BuildConfig
+import kotlinx.coroutines.*
+import javax.net.ssl.HttpsURLConnection
+import java.net.URL
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.util.UUID
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.gson.Gson
 import com.marwadi.smartaccidentdetection.data.model.EmergencyContact
@@ -41,23 +47,22 @@ data class FamilyLink(
 object FamilyRepository {
     private lateinit var context: Context
     private val gson = Gson()
-    private var listener: ListenerRegistration? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var listener: Job? = null
     private val mutableLinks = MutableStateFlow<List<FamilyLink>>(emptyList())
     val links = mutableLinks.asStateFlow()
     val status = MutableStateFlow("Family connection initializing...")
-    val firestoreErrorType = MutableStateFlow<String?>(null)
     private var telemetryPending = false
     private var lastUpload = 0L
     private var tripGeneration = 0L
     private val local get() = context.getSharedPreferences("verified_account", Context.MODE_PRIVATE)
     val configured: Boolean get() = FirebaseApp.getApps(context).isNotEmpty()
     val uid: String? get() = if (configured) FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid else null
-    val ready: Boolean get() = uid?.let { it == local.getString("readyUid", null) } == true
+    val ready: Boolean get() = uid?.let { it == local.getString("readyUid", null) && local.getString("apiOrigin", null) == BuildConfig.FAMILY_API_BASE_URL } == true
     val role: String get() = local.getString("role", "normal") ?: "normal"
     val name: String get() = local.getString("name", "") ?: ""
     val phone: String get() = local.getString("phone", "") ?: ""
     val email: String get() = local.getString("email", "") ?: (if (configured) FirebaseAuth.getInstance().currentUser?.email.orEmpty() else "")
-    val db get() = FirebaseFirestore.getInstance()
 
     fun initialize(app: Context) {
         context = app.applicationContext
@@ -71,7 +76,7 @@ object FamilyRepository {
     }
 
     fun signOut() {
-        listener?.remove()
+        listener?.cancel()
         listener = null
         mutableLinks.value = emptyList()
         local.edit().clear().apply()
@@ -80,29 +85,72 @@ object FamilyRepository {
         }
     }
 
-    private val functions get() = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-south1")
-
-    suspend fun call(function: String, data: Map<String, Any> = emptyMap()): Map<*, *> {
-        check(ready) { "Sign in to connect your family." }
-        return functions.getHttpsCallable(function).call(data).awaitResult().data as? Map<*, *>
-            ?: error("Incomplete family service response")
+    private suspend fun request(op: String, data: Map<String, Any?> = emptyMap(), owner: String = uid ?: error("Sign in first")): JsonObject {
+        val origin = BuildConfig.FAMILY_API_BASE_URL.trimEnd('/')
+        check(origin.isNotEmpty()) { "Set FAMILY_API_BASE_URL to your deployed Vercel origin and rebuild." }
+        val user = FirebaseAuth.getInstance().currentUser
+        check(user != null && user.uid == owner && !user.isAnonymous) { "Account changed. Sign in again." }
+        val token = user.getIdToken(false).awaitResult().token ?: error("Sign in again")
+        val result = withContext(Dispatchers.IO) {
+            val route = when (op) {
+                "finishAccount" -> "account"
+                "createInvite" -> "invite"
+                "redeemInvite" -> "redeem"
+                "changeLink" -> when (data["action"]) {
+                    "accept" -> "approve"
+                    "remove" -> "remove-access"
+                    else -> "change-link"
+                }
+                "telemetry" -> "trip-update"
+                "safe_arrival" -> "trip-end"
+                "sos_alert" -> "sos"
+                "links", "trip", "device", "overspeed" -> op
+                else -> error("Unknown family operation")
+            }
+            val connection = URL("$origin/api/family/$route").openConnection() as HttpsURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 10000
+                connection.readTimeout = 20000
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(gson.toJson(data).toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val detail = runCatching { connection.errorStream.bufferedReader().use {
+                        JsonParser.parseReader(it).asJsonObject["error"].asString
+                    } }.getOrNull()
+                    error(detail ?: "Family service returned HTTP $code")
+                }
+                connection.inputStream.bufferedReader().use { JsonParser.parseReader(it).asJsonObject }
+            } finally { connection.disconnect() }
+        }
+        check(uid == owner) { "Account changed" }
+        return result
     }
+
+    suspend fun call(function: String, data: Map<String, Any> = emptyMap()): Map<*, *> =
+        gson.fromJson(request(function, data), Map::class.java)
+
+    suspend fun trip(driver: String): JsonObject = request("trip", mapOf("childId" to driver))
 
     suspend fun finishAccountDirect(mode: String, displayName: String, phoneNum: String, accountRole: String, emailAddr: String = "") {
         val user = FirebaseAuth.getInstance().currentUser
         check(user != null && !user.isAnonymous) { "Sign in with your verified account." }
-        val result = functions.getHttpsCallable("finishAccount").call(mapOf(
+        val result = call("finishAccount",mapOf(
             "mode" to mode, "name" to displayName, "role" to accountRole,
             "phone" to phoneNum, "email" to emailAddr
-        )).awaitResult().data as? Map<*, *> ?: error("Account setup did not complete.")
+        ))
         val display = result["name"] as? String ?: error("Account name missing")
         val accountPhone = result["phone"] as? String ?: ""
-        if (local.getString("readyUid", null) != user.uid) {
-            listener?.remove()
+        if (!ready) {
+            listener?.cancel()
             mutableLinks.value = emptyList()
             local.edit().clear().apply()
         }
-        local.edit().putString("readyUid", user.uid).putString("role", result["role"] as String)
+        local.edit().putString("apiOrigin", BuildConfig.FAMILY_API_BASE_URL).putString("readyUid", user.uid).putString("role", result["role"] as String)
             .putString("name", display).putString("phone", accountPhone)
             .putString("email", result["email"] as? String ?: user.email.orEmpty()).apply()
         AppPreferences(context).apply { userName = display; userPhone = accountPhone }
@@ -117,47 +165,27 @@ object FamilyRepository {
     fun connect() {
         if (!ready) return
         val currentUid = uid ?: return
-        listener?.remove()
-
-        listener = db.collection("links").whereEqualTo(if (role == "parent") "parentId" else "childId", currentUid)
-            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
-                if (uid != currentUid || !ready) return@addSnapshotListener
-                if (error != null) {
-                    val raw = error.localizedMessage.orEmpty()
-                    if (raw.contains("SERVICE_DISABLED", true) || raw.contains("not been used in project", true) || raw.contains("API has not been used", true)) {
-                        firestoreErrorType.value = "SERVICE_DISABLED"
-                        status.value = "⚠️ Cloud Firestore not enabled in Firebase Console"
-                    } else if (raw.contains("PERMISSION_DENIED", true)) {
-                        firestoreErrorType.value = "PERMISSION_DENIED"
-                        status.value = "⚠️ Firestore permissions denied. Check rules in Firebase Console."
-                    } else {
-                        status.value = "Family connection active (offline/cache mode)"
-                    }
-                    return@addSnapshotListener
-                }
-                firestoreErrorType.value = null
-                if (snapshot == null) return@addSnapshotListener
-                val incoming = snapshot.documents.mapNotNull { doc -> runCatching {
-                    doc.toObject(FamilyLink::class.java)?.copy(id = doc.id)
-                }.getOrNull() }.filter { it.id == "${it.parentId}_${it.childId}" && it.consentVersion == 1 }
-                if (!snapshot.metadata.isFromCache || incoming.isNotEmpty() || snapshot.metadata.hasPendingWrites()) {
+        listener?.cancel()
+        listener = scope.launch {
+            while (isActive && ready && uid == currentUid) {
+                try {
+                    val json = request("links", owner = currentUid).getAsJsonArray("links")
+                    val incoming = gson.fromJson(json, Array<FamilyLink>::class.java).toList()
                     mutableLinks.value = incoming
                     local.edit().putString("links", gson.toJson(incoming)).apply()
-                }
-                status.value = if (snapshot.metadata.isFromCache) "Showing saved connections" else "Family connections synced"
+                    status.value = "Family connections synced"
+                    flushEvents(currentUid)
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { status.value = e.localizedMessage ?: "Family service unavailable" }
+                delay(5000)
             }
-        FirebaseMessaging.getInstance().token.addOnSuccessListener { saveToken(it) }
+        }
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { if (uid == currentUid) saveToken(it) }
     }
 
     fun saveToken(token: String) {
-        if (!ready) return
-        val currentUid = uid ?: return
-        val device = local.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().also {
-            local.edit().putString("deviceId", it).apply()
-        }
-        runCatching {
-            db.collection("users").document(currentUid).collection("devices").document(device).set(mapOf("token" to token))
-        }
+        val owner = uid ?: return
+        if (ready) scope.launch { runCatching { request("device", mapOf("token" to token), owner) } }
     }
 
     fun protectedContacts(): List<EmergencyContact> {
@@ -182,111 +210,57 @@ object FamilyRepository {
 
     fun beginTrip() { tripGeneration++; telemetryPending = false; lastUpload = 0L }
 
-    private fun getBatteryPct(): Int {
-        return runCatching {
-            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
-            bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-        }.getOrDefault(-1)
-    }
-
     fun publish(data: LiveTrackingData, limit: Int) {
-        if (!ready || telemetryPending || android.os.SystemClock.elapsedRealtime() - lastUpload < 2000) return
-        val currentUid = uid ?: return
-        lastUpload = android.os.SystemClock.elapsedRealtime()
+        val owner = uid ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!ready || telemetryPending || now - lastUpload < 2000) return
+        lastUpload = now
         telemetryPending = true
         val generation = tripGeneration
-        val battery = getBatteryPct()
+        scope.launch {
+            try {
+                request("telemetry",mapOf("latitude" to data.lat, "longitude" to data.lng,
+                    "speed" to data.speedKmh, "limit" to limit, "capturedAt" to data.timestamp), owner)
+            } catch (e: Exception) { status.value = "Trip update unavailable" }
+            finally { if (generation == tripGeneration) telemetryPending = false }
+        }
+    }
 
-        val payload = mapOf(
-            "active" to true,
-            "speed" to data.speedKmh,
-            "latitude" to data.lat,
-            "longitude" to data.lng,
-            "accuracy" to data.accuracyMetres,
-            "limit" to limit,
-            "battery" to battery,
-            "childName" to name,
-            "childPhone" to phone,
-            "capturedAt" to data.timestamp,
-            "receivedAt" to FieldValue.serverTimestamp()
-        )
+    // Persist discrete events until the server commits them. The UUID makes a retry idempotent.
+    private val eventLock = kotlinx.coroutines.sync.Mutex()
+    private fun enqueue(kind: String, fields: Map<String, Any?>) {
+        val owner = uid ?: return
+        if (!ready) return
+        val id = UUID.randomUUID().toString()
+        local.edit().putString("event:$owner:$id", gson.toJson(mapOf("kind" to kind,
+            "data" to fields + ("id" to id)))).apply()
+        scope.launch { runCatching { flushEvents(owner) } }
+    }
 
-        runCatching {
-            db.collection("telemetry").document(currentUid).set(payload).addOnCompleteListener {
-                if (generation == tripGeneration) telemetryPending = false
+    private suspend fun flushEvents(owner: String) {
+        eventLock.lock()
+        try {
+            for ((key, value) in local.all) {
+                if (!key.startsWith("event:$owner:") || value !is String) continue
+                val entry = JsonParser.parseString(value).asJsonObject
+                val data: Map<String, Any?> = gson.fromJson(entry["data"], object :
+                    com.google.gson.reflect.TypeToken<Map<String, Any?>>() {}.type)
+                request(entry["kind"].asString, data, owner)
+                local.edit().remove(key).apply()
             }
-        }.onFailure { telemetryPending = false }
+        } finally { eventLock.unlock() }
     }
 
     fun endTrip() {
         tripGeneration++
-        val currentUid = uid ?: return
-        if (ready) {
-            val payload = mapOf(
-                "active" to false,
-                "endedAt" to System.currentTimeMillis(),
-                "receivedAt" to FieldValue.serverTimestamp()
-            )
-            runCatching {
-                db.collection("telemetry").document(currentUid).set(payload)
-                db.collection("users").document(currentUid).collection("events").document().set(mapOf(
-                    "kind" to "safe_arrival",
-                    "childName" to name,
-                    "childPhone" to phone,
-                    "capturedAt" to System.currentTimeMillis(),
-                    "receivedAt" to FieldValue.serverTimestamp()
-                ))
-            }
-        }
+        enqueue("safe_arrival",mapOf("capturedAt" to System.currentTimeMillis()))
     }
 
-    fun overspeed(data: LiveTrackingData, limit: Int) {
-        if (!ready) return
-        val currentUid = uid ?: return
-        runCatching {
-            db.collection("users").document(currentUid).collection("events").document().set(mapOf(
-                "kind" to "overspeed",
-                "speed" to data.speedKmh,
-                "limit" to limit,
-                "latitude" to data.lat,
-                "longitude" to data.lng,
-                "childName" to name,
-                "childPhone" to phone,
-                "capturedAt" to data.timestamp,
-                "receivedAt" to FieldValue.serverTimestamp()
-            ))
-        }
-    }
+    fun overspeed(data: LiveTrackingData, limit: Int) = enqueue("overspeed",mapOf(
+        "capturedAt" to data.timestamp,"latitude" to data.lat,"longitude" to data.lng,
+        "speed" to data.speedKmh,"limit" to limit))
 
-    fun emergencyAlert(lat: Double, lng: Double, reason: String = "EMERGENCY_SOS", impact: Float = 0f) {
-        if (!ready) return
-        val currentUid = uid ?: return
-        val now = System.currentTimeMillis()
-        val payload = mapOf(
-            "active" to true,
-            "emergency" to true,
-            "emergencyReason" to reason,
-            "impact" to impact,
-            "latitude" to lat,
-            "longitude" to lng,
-            "childName" to name,
-            "childPhone" to phone,
-            "capturedAt" to now,
-            "receivedAt" to FieldValue.serverTimestamp()
-        )
-        runCatching {
-            db.collection("users").document(currentUid).collection("events").document().set(mapOf(
-                "kind" to "sos_alert",
-                "reason" to reason,
-                "impact" to impact,
-                "latitude" to lat,
-                "longitude" to lng,
-                "childName" to name,
-                "childPhone" to phone,
-                "capturedAt" to now,
-                "receivedAt" to FieldValue.serverTimestamp()
-            ))
-            db.collection("telemetry").document(currentUid).set(payload, SetOptions.merge())
-        }
-    }
+    fun emergencyAlert(lat: Double, lng: Double, reason: String = "EMERGENCY_SOS", impact: Float = 0f) =
+        enqueue("sos_alert",mapOf("capturedAt" to System.currentTimeMillis(),"latitude" to lat,
+            "longitude" to lng,"reason" to reason,"impact" to impact))
 }

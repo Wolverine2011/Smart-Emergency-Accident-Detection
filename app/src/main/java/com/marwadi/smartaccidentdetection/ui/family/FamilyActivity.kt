@@ -16,9 +16,6 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.MetadataChanges
 import com.marwadi.smartaccidentdetection.R
 import com.marwadi.smartaccidentdetection.family.*
 import kotlinx.coroutines.*
@@ -28,9 +25,7 @@ import java.util.Date
 class FamilyActivity : AccountScreen() {
     private lateinit var cards: LinearLayout
     private lateinit var status: TextView
-    private lateinit var bannerContainer: LinearLayout
-    private val watchers = mutableListOf<ListenerRegistration>()
-    private val liveLabels = mutableListOf<() -> Unit>()
+    private val watchers = mutableListOf<Job>()
     private var linksJob: Job? = null
     private var busy = false
 
@@ -41,7 +36,6 @@ class FamilyActivity : AccountScreen() {
         label(if (FamilyRepository.role == "parent") "Family dashboard" else "Your family connections", 28f)
         label("${FamilyRepository.name} · ${FamilyRepository.phone}")
         status = label("", 14f)
-        bannerContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; content.addView(this) }
         button("Back to safety dashboard") { finish() }
 
         val intro = card()
@@ -73,40 +67,6 @@ class FamilyActivity : AccountScreen() {
         cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; content.addView(this) }
 
         lifecycleScope.launch { FamilyRepository.status.collect { status.text = it } }
-        lifecycleScope.launch {
-            FamilyRepository.firestoreErrorType.collect { errorType ->
-                renderFirestoreBanner(errorType)
-            }
-        }
-    }
-
-    private fun renderFirestoreBanner(errorType: String?) {
-        bannerContainer.removeAllViews()
-        if (errorType == null) return
-
-        val banner = card(bannerContainer)
-        if (errorType == "SERVICE_DISABLED") {
-            label("⚠️ Cloud Firestore Not Enabled", 18f, banner).apply {
-                setTextColor(ContextCompat.getColor(this@FamilyActivity, R.color.warn))
-            }
-            label("To sync live GPS tracking & alerts between phones over the internet, enable Cloud Firestore in your Firebase Console (takes 10 seconds):", 14f, banner)
-            label("1. Open Firebase Console\n2. Build → Firestore Database\n3. Click 'Create database' (apply the project security rules)", 13f, banner).apply {
-                setTextColor(ContextCompat.getColor(this@FamilyActivity, R.color.text_secondary))
-            }
-            button("Open Firebase Console (1-Click)", banner) {
-                runCatching {
-                    val uri = Uri.parse("https://console.firebase.google.com/project/smartaccidentdetectionapp/firestore")
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                }.onFailure {
-                    Toast.makeText(this, "Open: console.firebase.google.com in browser", Toast.LENGTH_LONG).show()
-                }
-            }
-        } else if (errorType == "PERMISSION_DENIED") {
-            label("⚠️ Firestore Permissions Denied", 18f, banner).apply {
-                setTextColor(ContextCompat.getColor(this@FamilyActivity, R.color.warn))
-            }
-            label("Check Security Rules in Firebase Console → Firestore Database → Rules tab.", 14f, banner)
-        }
     }
 
     override fun onStart() {
@@ -115,12 +75,12 @@ class FamilyActivity : AccountScreen() {
         FamilyRepository.connect()
         linksJob = lifecycleScope.launch {
             launch { FamilyRepository.links.collect { render(it) } }
-            launch { while (isActive) { liveLabels.toList().forEach { it() }; delay(1000) } }
+
         }
     }
 
     override fun onStop() {
-        linksJob?.cancel(); watchers.forEach { it.remove() }; watchers.clear(); liveLabels.clear()
+        linksJob?.cancel(); watchers.forEach { it.cancel() }; watchers.clear()
         super.onStop()
     }
 
@@ -141,7 +101,7 @@ class FamilyActivity : AccountScreen() {
     }
 
     private fun render(links: List<FamilyLink>) {
-        watchers.forEach { it.remove() }; watchers.clear(); liveLabels.clear(); cards.removeAllViews()
+        watchers.forEach { it.cancel() }; watchers.clear(); cards.removeAllViews()
         val relevant = links.filter { it.status != "removed" }
         if (relevant.isEmpty()) {
             label("No family connections yet.", parent = cards)
@@ -190,81 +150,54 @@ class FamilyActivity : AccountScreen() {
                         .setNegativeButton("Cancel", null).show()
                 }
                 observeTrip(link, box)
-                observeAlerts(link, box)
             }
         }
     }
 
     private fun observeTrip(link: FamilyLink, box: LinearLayout) {
         val live = label("Waiting for trip update…", 18f, box)
-        var latest: DocumentSnapshot? = null
-        var connection = "No active trip. Ask driver to turn on Live Tracking."
-
-        val redraw = {
-            val doc = latest
-            val captured = doc?.getLong("capturedAt") ?: doc?.getLong("endedAt") ?: 0
-            val absAge = System.currentTimeMillis() - captured
-            val isActive = doc?.exists() == true && doc.getBoolean("active") == true
-            val speed = doc?.getDouble("speed")?.toInt()
-            val limit = doc?.getLong("limit") ?: link.speedLimit.toLong()
-
-            if (doc?.getBoolean("emergency") == true) {
-                live.text = "Last shared SOS · ${DateFormat.getDateTimeInstance().format(Date(captured))}"
-                live.setTextColor(ContextCompat.getColor(this@FamilyActivity, R.color.sos))
-            } else if (isActive && absAge in 0L until 30_000L && !doc!!.metadata.isFromCache) {
-                live.text = "⚡ Live Speed: ${speed?.let { "$it km/h" } ?: "unavailable"}\nUpdated ${absAge / 1000}s ago · Limit: $limit km/h"
-                live.setTextColor(ContextCompat.getColor(this@FamilyActivity, if (speed != null && speed > limit) R.color.sos else R.color.safe))
-            } else if (doc?.exists() == true) {
-                val timeStr = if (captured > 0) DateFormat.getDateTimeInstance().format(Date(captured)) else "recently"
-                live.text = "${if (isActive) "Trip update stale" else "Trip ended"}\nLast active: $timeStr"
-                live.setTextColor(ContextCompat.getColor(this@FamilyActivity, R.color.text_secondary))
-            } else {
-                live.text = connection
-                live.setTextColor(ContextCompat.getColor(this@FamilyActivity, R.color.text_primary))
-            }
-        }
-
-        liveLabels.add(redraw)
-
-        watchers.add(FamilyRepository.db.collection("telemetry").document(link.childId).addSnapshotListener(MetadataChanges.INCLUDE) { doc, error ->
-            latest = doc?.takeIf { error == null && it.exists() }
-            connection = if (error != null) "Trip updates unavailable" else "No trip shared yet"
-            redraw()
-        })
-
+        val history = label("Loading trip events...", 14f, box)
+        var location: Uri? = null
         button("Open latest shared location in Google Maps", box) {
-            val doc = latest
-            val lat = doc?.getDouble("latitude")
-            val lon = doc?.getDouble("longitude")
-            if (lat != null && lon != null && (lat != 0.0 || lon != 0.0)) {
-                runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=$lat,$lon")))
-                }.onFailure { status.text = "No map app installed." }
-            } else {
-                Toast.makeText(this@FamilyActivity, "No active GPS location received yet.", Toast.LENGTH_SHORT).show()
-            }
+            location?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW,it)) } }
+                ?: Toast.makeText(this,"No shared location available",Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private fun observeAlerts(link: FamilyLink, box: LinearLayout) {
-        label("Recent trip events", 18f, box)
-        val history = label("Loading…", 14f, box)
-        val childClean = link.childPhone.replace(Regex("[^0-9]"), "")
-        val queryId = link.childId.ifBlank { "user_$childClean" }
-
-        watchers.add(FamilyRepository.db.collection("users").document(queryId).collection("events")
-            .orderBy("capturedAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(10)
-            .addSnapshotListener { snapshot, error ->
-                history.text = if (error != null) "Trip history unavailable"
-                else snapshot?.documents?.joinToString("\n\n") {
-                    val kind = when (it.getString("kind")) {
-                        "safe_arrival" -> "Trip ended"
-                        "sos_alert" -> "Emergency SOS"
-                        "overspeed" -> "Speed alert · ${it.getDouble("speed")?.toInt()} km/h · limit ${it.getLong("limit")}"
-                        else -> "Trip update"
+        watchers.add(lifecycleScope.launch {
+            while (isActive) {
+                try {
+                    val result = FamilyRepository.trip(link.childId)
+                    val fix = result["telemetry"]?.takeUnless { it.isJsonNull }?.asJsonObject
+                    val captured = fix?.get("capturedAt")?.asLong ?: 0L
+                    val age = System.currentTimeMillis() - captured
+                    val speed = fix?.get("speed")?.takeUnless { it.isJsonNull }?.asDouble?.toInt()
+                    live.text = when {
+                        fix == null -> "No trip shared yet"
+                        fix["emergency"]?.asBoolean == true -> "Last shared SOS"
+                        fix["active"]?.asBoolean != true -> "Trip ended"
+                        age !in 0L until 30_000L -> "Trip update stale"
+                        else -> "Live speed: ${speed?.let { "$it km/h" } ?: "unavailable"} · updated ${age/1000}s ago"
                     }
-                    "$kind\n${DateFormat.getDateTimeInstance().format(Date(it.getLong("capturedAt") ?: 0))}"
-                }?.ifBlank { "No recorded trip events." } ?: "No recorded trip events."
-            })
+                    val lat = fix?.get("latitude")?.asDouble
+                    val lon = fix?.get("longitude")?.asDouble
+                    location = if (lat != null && lon != null && (lat != 0.0 || lon != 0.0))
+                        Uri.parse("https://maps.google.com/?q=$lat,$lon") else null
+                    history.text = result.getAsJsonArray("events").joinToString("\n") { item ->
+                        val event = item.asJsonObject
+                        val title = when (event["kind"].asString) {
+                            "sos_alert" -> "Emergency SOS"
+                            "safe_arrival" -> "Trip ended"
+                            else -> "Speed alert · ${event["speed"].asDouble.toInt()} km/h · limit ${event["limit"].asInt}"
+                        }
+                        "$title · ${DateFormat.getDateTimeInstance().format(Date(event["capturedAt"].asLong))}"
+                    }.ifBlank { "No recorded trip events." }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    location = null
+                    live.text = "Trip updates unavailable"
+                    history.text = ""
+                }
+                delay(5000)
+            }
+        })
     }
 }
