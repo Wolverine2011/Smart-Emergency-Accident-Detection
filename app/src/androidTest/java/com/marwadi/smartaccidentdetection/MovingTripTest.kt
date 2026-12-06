@@ -17,6 +17,9 @@ import com.marwadi.smartaccidentdetection.data.pref.TripHistoryStore
 import com.marwadi.smartaccidentdetection.family.FamilyRepository
 import com.marwadi.smartaccidentdetection.service.LiveTrackingService
 import com.marwadi.smartaccidentdetection.service.TripMotion
+import com.marwadi.smartaccidentdetection.service.FamilySmsSender
+import com.marwadi.smartaccidentdetection.service.FamilyMessageFormatter
+import com.marwadi.smartaccidentdetection.data.model.LiveTrackingData
 import com.marwadi.smartaccidentdetection.ui.family.LoginActivity
 import com.marwadi.smartaccidentdetection.ui.tracking.LiveTrackingFragment
 import kotlinx.coroutines.runBlocking
@@ -27,6 +30,22 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MovingTripTest {
+    // Android Emulator routes inter-device SMS by console port. Exercise that transport
+    // separately from the Trips UI, which requires a full international contact number.
+    @Test fun sendFormattedTripMessagesToPeerEmulator() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("peerSms") == "true" &&
+            Build.PRODUCT.startsWith("sdk_gphone"))
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val peer = EmergencyContact(name = "Virtual recipient", phoneNumber = "5586", relation = "Test")
+        val point = LiveTrackingData(22.0, 70.0, 72f, timestamp = System.currentTimeMillis(),
+            accuracyMetres = 4f, elapsedRealtimeMillis = SystemClock.elapsedRealtime())
+        for (kind in FamilyMessageFormatter.Kind.entries) {
+            val body = FamilyMessageFormatter.create(kind, "Virtual driver", "car", 50, point)
+            val result = FamilySmsSender(app).send(listOf(peer), body)
+            assertEquals(result.detail, 1, result.sent)
+        }
+    }
+
     @Test fun stationaryNoiseAndSignalGapsDoNotCreateSpeedOrDistance() {
         val motion = TripMotion()
         fun reading(second: Int, metres: Double) = motion.measure(Location("gps").apply {
