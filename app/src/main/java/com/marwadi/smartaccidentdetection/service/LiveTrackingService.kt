@@ -30,21 +30,19 @@ import com.marwadi.smartaccidentdetection.family.FamilyRepository
 import com.marwadi.smartaccidentdetection.ui.MainActivity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 class LiveTrackingService : Service() {
     private lateinit var fused: FusedLocationProviderClient
     private lateinit var prefs: AppPreferences
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val messageLock = Mutex()
+    private var messageSequence = 0L
     private var policy = TripAlertPolicy()
     private var started = false
-    private var speedQuality = SpeedQuality()
+    private var motion = TripMotion()
 
     /** Drive Score accumulator for the trip currently in progress. */
     private var metrics: TripMetricsAccumulator? = null
-    private var previousFix: Location? = null
+    private var latestPreciseTime = -1L
     private var fixRequest: com.google.android.gms.tasks.CancellationTokenSource? = null
     private var sensorManager: SensorManager? = null
     private var systemLocationListener: LocationListener? = null
@@ -114,12 +112,18 @@ class LiveTrackingService : Service() {
 
         val now = SystemClock.elapsedRealtime()
         val sampleAt = loc.elapsedRealtimeNanos / 1_000_000
-        if (now - sampleAt !in 0L until 30_000L || sampleAt <= (_trackingData.value?.elapsedRealtimeMillis ?: -1L)) return
+        if (now - sampleAt !in 0L until 30_000L) return
         if (!loc.hasAccuracy() || !loc.accuracy.isFinite() || loc.accuracy < 0f) return
         val accuracy = loc.accuracy
-        val speedKmh = speedQuality.accept(now, sampleAt, accuracy,
-            if (loc.hasSpeed()) loc.speed else null,
-            if (loc.hasSpeedAccuracy()) loc.speedAccuracyMetersPerSecond else null)
+        val precise = accuracy <= 35f && now - sampleAt <= 5000L
+        val last = _trackingData.value
+        if (last != null && (sampleAt < last.elapsedRealtimeMillis ||
+            (sampleAt == last.elapsedRealtimeMillis && (!precise || latestPreciseTime == sampleAt)))) return
+        // A coarse network update between two GPS samples must not interrupt the speed timer.
+        if (!precise && latestPreciseTime >= 0 && now - latestPreciseTime <= 5000) return
+        val reading = if (precise) motion.measure(loc, now) else null
+        if (precise) latestPreciseTime = sampleAt
+        val speedKmh = reading?.speedKmh
         val data = LiveTrackingData(
             lat = loc.latitude,
             lng = loc.longitude,
@@ -130,7 +134,8 @@ class LiveTrackingService : Service() {
         )
 
         _trackingData.value = data
-        if (accuracy <= 35f && now - sampleAt <= 5000L) recordMetrics(loc, data) else previousFix = null
+        val limit = FamilyRepository.effectiveLimit(prefs.speedLimitKmh)
+        if (reading != null) metrics?.addLocationSample(sampleAt, reading.distanceMetres, speedKmh, limit)
 
         // Cache location globally for SOS and Dashboard
         SosLocationProvider.cacheLocation(loc)
@@ -138,7 +143,11 @@ class LiveTrackingService : Service() {
         _state.value = _state.value.copy(
             location = data,
             locationFresh = true,
-            locationStatus = if (accuracy > 100f) "Approximate location · ±${accuracy.toInt()} m" else "Location available",
+            locationStatus = when {
+                !precise -> "Sharing location · precise GPS needed for driving metrics"
+                speedKmh == null -> "Measuring speed from GPS movement…"
+                else -> "Sharing live trip"
+            },
             driveScore = metrics?.score(),
             distanceMetres = metrics?.distanceMetres ?: 0.0,
             maxSpeedKmh = metrics?.maxSpeedKmh ?: 0f,
@@ -148,30 +157,22 @@ class LiveTrackingService : Service() {
         )
 
         updateNotification(data.speedKmh)
-        val limit = FamilyRepository.effectiveLimit(prefs.speedLimitKmh)
         FamilyRepository.publish(data, limit)
 
         val event = policy.next(sampleAt, data.speedKmh, limit, prefs.familyUpdateIntervalMinutes)
         if (event == TripAlertPolicy.Event.OVERSPEED) {
-            _lastAlertSentTime.value = System.currentTimeMillis()
             FamilyRepository.overspeed(data, limit)
             alertDriver(data.speedKmh, limit)
         }
         if (event != null) scope.launch {
-            messageLock.withLock {
-                val latest = _trackingData.value
-                if (latest != null && isFresh(latest)) {
-                    sendMessage(latest, if (event == TripAlertPolicy.Event.OVERSPEED)
-                        FamilyMessageFormatter.Kind.OVERSPEED else FamilyMessageFormatter.Kind.UPDATE)
-                }
-            }
+            val kind = if (event == TripAlertPolicy.Event.OVERSPEED) FamilyMessageFormatter.Kind.OVERSPEED else FamilyMessageFormatter.Kind.UPDATE
+            sendMessage(data, kind, limit)
         }
     }
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            val loc = result.lastLocation ?: return
-            processLocation(loc)
+            result.locations.forEach(::processLocation)
         }
         override fun onLocationAvailability(availability: LocationAvailability) {
             if (!availability.isLocationAvailable && _trackingData.value == null) {
@@ -188,38 +189,20 @@ class LiveTrackingService : Service() {
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     }
 
-    /**
-     * Adds one GPS fix to the Drive Score accumulator.
-     */
-    private fun recordMetrics(location: Location, data: LiveTrackingData) {
-        val accumulator = metrics ?: return
-        val travelled = previousFix?.distanceTo(location) ?: 0f
-        previousFix = location
-        accumulator.addLocationSample(
-            timestampMs = data.elapsedRealtimeMillis,
-            effectiveLimitKmh = FamilyRepository.effectiveLimit(prefs.speedLimitKmh),
-            distanceSinceLastFixMetres = travelled,
-            speedKmh = data.speedKmh
-        )
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             "STOP" -> stopSelf()
             ACTION_START -> if (!started) startTrip()
             "FIND_LOCATION" -> if (started) requestCurrentFix()
             ACTION_CHECK_IN -> scope.launch {
-                messageLock.withLock {
-                    val data = _trackingData.value
-                    if (!isFresh(data)) {
-                        _state.value = _state.value.copy(lastMessageStatus = "Wait for a fresh GPS fix before checking in")
-                    } else if (policy.checkInAllowed(SystemClock.elapsedRealtime())) {
-                        val fix = data ?: return@withLock
-                        if (FamilyRepository.protectedContacts().isNotEmpty()) FamilyRepository.checkIn(fix)
-                        sendMessage(fix, FamilyMessageFormatter.Kind.CHECK_IN)
-                    } else {
-                        _state.value = _state.value.copy(lastMessageStatus = "Wait a minute between family messages")
-                    }
+                val fix = _trackingData.value
+                if (fix == null || !isFresh(fix)) {
+                    _state.value = _state.value.copy(lastMessageStatus = "Wait for a fresh location before checking in")
+                } else if (policy.checkInAllowed(SystemClock.elapsedRealtime())) {
+                    if (FamilyRepository.protectedContacts().isNotEmpty()) FamilyRepository.checkIn(fix)
+                    sendMessage(fix, FamilyMessageFormatter.Kind.CHECK_IN, FamilyRepository.effectiveLimit(prefs.speedLimitKmh))
+                } else {
+                    _state.value = _state.value.copy(lastMessageStatus = "Wait a minute between check-ins")
                 }
             }
             else -> if (!started) stopSelf()
@@ -253,10 +236,11 @@ class LiveTrackingService : Service() {
             startForeground(NOTIFICATION_ID, notification(null))
             started = true
             policy = TripAlertPolicy()
-            speedQuality = SpeedQuality()
+            motion = TripMotion()
+            _lastCompletedTrip.value = null
             FamilyRepository.beginTrip()
             metrics = TripMetricsAccumulator(FamilyRepository.effectiveLimit(prefs.speedLimitKmh))
-            previousFix = null
+            latestPreciseTime = -1L
             registerMotionSensor()
             _trackingData.value = null
             _lastAlertSentTime.value = null
@@ -332,8 +316,9 @@ class LiveTrackingService : Service() {
         }
     }
 
-    private suspend fun sendMessage(data: LiveTrackingData, kind: FamilyMessageFormatter.Kind) {
+    private suspend fun sendMessage(data: LiveTrackingData, kind: FamilyMessageFormatter.Kind, limit: Int) {
         if (!started || !isFresh(data)) return
+        val sequence = ++messageSequence
         val contacts = withContext(Dispatchers.IO) {
             (FamilyRepository.protectedContacts() + AppDatabase.getDatabase(this@LiveTrackingService).contactDao().getActiveContacts()
                 .filter { it.id.toString() in prefs.familyContactIds })
@@ -341,22 +326,28 @@ class LiveTrackingService : Service() {
                 .distinctBy { it.phoneNumber }
         }
         if (!started || !isFresh(data)) return
-        val cloudCheckIn = kind == FamilyMessageFormatter.Kind.CHECK_IN && FamilyRepository.protectedContacts().isNotEmpty()
-        if (contacts.isEmpty() && FamilyRepository.protectedContacts().isNotEmpty()) {
-            _state.value = _state.value.copy(lastMessageStatus = if (cloudCheckIn) "Check-in queued for the family dashboard"
-                else "Dashboard sharing enabled · no SMS recipients")
-            return
+        val label = when (kind) {
+            FamilyMessageFormatter.Kind.CHECK_IN -> "Check-in"
+            FamilyMessageFormatter.Kind.OVERSPEED -> "Speed alert"
+            FamilyMessageFormatter.Kind.UPDATE -> "Trip update"
         }
-        _state.value = _state.value.copy(sendingMessage = true)
+        val linked = FamilyRepository.protectedContacts().isNotEmpty()
+        val dashboard = if (linked && kind != FamilyMessageFormatter.Kind.UPDATE) " · dashboard event queued" else ""
+        if (sequence == messageSequence) _state.value = _state.value.copy(sendingMessage = true,
+            lastMessageStatus = "$label · sending…$dashboard")
         val result = try {
-            FamilySmsSender(applicationContext).send(contacts,
-                FamilyMessageFormatter.create(kind, prefs.userName, prefs.vehicleType, FamilyRepository.effectiveLimit(prefs.speedLimitKmh), data))
-        } catch (_: Exception) { FamilySmsSender.Result(0, contacts.size, 0, "Message failed; check SIM and SMS permission") }
+            if (contacts.isEmpty() && linked) FamilySmsSender.Result(0,0,0,"No family SMS number configured")
+            else FamilySmsSender(applicationContext).send(contacts,
+                FamilyMessageFormatter.create(kind, prefs.userName, prefs.vehicleType, limit, data))
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { FamilySmsSender.Result(0, contacts.size, 0, "SMS failed. Check your default SIM and signal.") }
         val now = System.currentTimeMillis()
         if (kind == FamilyMessageFormatter.Kind.OVERSPEED && result.sent > 0) _lastAlertSentTime.value = now
-        _state.value = _state.value.copy(sendingMessage = false, lastMessageStatus =
-            if (cloudCheckIn) "Dashboard check-in queued · ${result.detail}" else result.detail,
-            lastMessageAt = if (result.sent > 0) now else _state.value.lastMessageAt,
+        val state = _state.value
+        _state.value = state.copy(
+            sendingMessage = sequence != messageSequence && state.sendingMessage,
+            lastMessageStatus = if (sequence == messageSequence) "$label · ${result.detail}$dashboard" else state.lastMessageStatus,
+            lastMessageAt = if (result.sent > 0) now else state.lastMessageAt,
             lastOverspeedAt = _lastAlertSentTime.value)
     }
 
@@ -399,7 +390,7 @@ class LiveTrackingService : Service() {
         persistTripSummary()
         sensorManager?.unregisterListener(motionListener)
         metrics = null
-        previousFix = null
+        latestPreciseTime = -1L
         scope.cancel()
         fixRequest?.cancel()
         fused.removeLocationUpdates(callback)
@@ -428,7 +419,7 @@ class LiveTrackingService : Service() {
     private fun persistTripSummary() {
         val accumulator = metrics ?: return
         val startedAt = _state.value.tripStartedAt ?: return
-        if (accumulator.distanceMetres < 50.0) return
+        if (accumulator.distanceMetres <= 0.0) return
         val summary = TripSummary(
             startedAt = startedAt,
             endedAt = System.currentTimeMillis(),

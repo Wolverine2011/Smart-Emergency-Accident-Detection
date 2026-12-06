@@ -57,12 +57,17 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
   assert.equal(dashboard.telemetry.speed,65);
   assert.equal((await read("parent")).events.length,0); // Older clients only understand speed, SOS and arrival.
   await assert.rejects(run("other","trip",{childId:"driver",includeCheckIns:true}),{status:403});
+  await run("parent","device",{token:"test-parent-device"});
+  await run("other","device",{token:"test-unrelated-device"});
   for (const kind of ["overspeed","sos_alert","safe_arrival"]) {
     const event = {...fix,id:randomUUID(),reason:"SOS",impact:4,capturedAt:fix.capturedAt+1};
     await run("driver",kind,event);
     await run("driver",kind,event);
   }
   const endedAt = fix.capturedAt + 2000;
+  assert.deepEqual((await pg.query("SELECT parent,token FROM pending_push")).rows,
+    [{parent:"parent",token:"test-parent-device"}]);
+  assert.ok((await overview("parent")).trips.driver.events.some(e=>e.kind==="overspeed" && e.limit===55 && e.speed===65));
   await run("driver","safe_arrival",{id:randomUUID(),capturedAt:endedAt});
   await run("driver","telemetry",fix);
   const ended = (await overview("parent")).trips.driver.telemetry;

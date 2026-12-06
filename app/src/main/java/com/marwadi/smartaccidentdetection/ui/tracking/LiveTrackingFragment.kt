@@ -36,9 +36,21 @@ class LiveTrackingFragment : Fragment() {
     private var rendering = false
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (_binding != null) {
-            if (ready()) beginTrip() else {
-                renderSwitch(false)
-                Toast.makeText(requireContext(), "Allow location to share your trip. Selected SMS contacts also need SMS permission.", Toast.LENGTH_LONG).show()
+            when {
+                ready() -> beginTrip()
+                SosLocationProvider.hasPermission(requireContext()) && FamilyRepository.protectedContacts().isNotEmpty() -> {
+                    Toast.makeText(requireContext(), "Sharing on the family dashboard. Allow SMS in app settings to send texts.", Toast.LENGTH_LONG).show()
+                    beginTrip()
+                }
+                else -> {
+                    renderSwitch(false)
+                    MaterialAlertDialogBuilder(requireContext()).setTitle("Trip sharing permissions")
+                        .setMessage("Allow location for this trip. Sharing with phone contacts also needs SMS permission.")
+                        .setPositiveButton("App settings") { _, _ ->
+                            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", requireContext().packageName, null)))
+                        }.setNegativeButton("Cancel", null).show()
+                }
             }
         }
     }
@@ -86,7 +98,10 @@ class LiveTrackingFragment : Fragment() {
             } else beginTrip()
         }
         binding.btnRetryLocation.setOnClickListener {
-            if (!SosLocationProvider.enabled(requireContext()))
+            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", requireContext().packageName, null)))
+            else if (!SosLocationProvider.enabled(requireContext()))
                 startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             else LiveTrackingService.refreshLocation(requireContext())
         }
@@ -114,15 +129,20 @@ class LiveTrackingFragment : Fragment() {
                     binding.speedDial.setSpeed(speed)
                     binding.tvCurrentSpeed.setTextColor(ContextCompat.getColor(requireContext(),
                         if (speed != null && speed > FamilyRepository.effectiveLimit(prefs.speedLimitKmh)) R.color.speed_danger else R.color.text_primary))
-                    binding.btnRetryLocation.visibility = if (state.tripActive && !fresh) View.VISIBLE else View.GONE
-                    binding.btnRetryLocation.text = if (SosLocationProvider.enabled(requireContext())) "Find location again" else "Open location settings"
+                    val preciseAllowed = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    binding.btnRetryLocation.visibility = if (state.tripActive && (!fresh || !preciseAllowed)) View.VISIBLE else View.GONE
+                    binding.btnRetryLocation.text = when {
+                        !preciseAllowed -> "Enable precise location"
+                        !SosLocationProvider.enabled(requireContext()) -> "Open location settings"
+                        else -> "Find location again"
+                    }
                     binding.tvTripStatus.text = state.locationStatus
                     binding.tvLiveAddress.text = if (data != null && fresh)
                         String.format(Locale.US, "%.5f, %.5f", data.lat, data.lng) else state.locationStatus
                     binding.tvLiveCoords.text = if (data != null)
                         "GPS ±${data.accuracyMetres.toInt()} m • ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(data.timestamp))}" else getString(R.string.trip_coords_waiting)
-                    binding.tvLastSpeedAlert.text = if (state.sendingMessage) "Sending family update…" else state.lastMessageStatus
-                    binding.btnCheckIn.isEnabled = state.tripActive && fresh && !state.sendingMessage
+                    binding.tvLastSpeedAlert.text = state.lastMessageStatus
+                    binding.btnCheckIn.isEnabled = state.tripActive && fresh
                     renderTripMetrics(state)
                 }
             }
@@ -141,8 +161,8 @@ class LiveTrackingFragment : Fragment() {
 
     private fun renderTripMetrics(state: com.marwadi.smartaccidentdetection.data.model.TrackingState) {
         binding.liveScoreRing.setScore(state.driveScore)
-        binding.tvStatDistance.text = String.format(Locale.US, "%.1f km", state.distanceMetres / 1000.0)
-        binding.tvStatTopSpeed.text = String.format(Locale.US, "%d km/h", state.maxSpeedKmh.toInt())
+        binding.tvStatDistance.text = if (state.distanceMetres < 1000) "${state.distanceMetres.toInt()} m" else String.format(Locale.US, "%.1f km", state.distanceMetres / 1000.0)
+        binding.tvStatTopSpeed.text = if (state.speedHistory.isEmpty()) "—" else String.format(Locale.US, "%d km/h", state.maxSpeedKmh.toInt())
         binding.tvStatHarsh.text = state.harshEvents.toString()
         val overspeed = state.overspeedSeconds
         binding.tvStatOverspeed.text = if (overspeed >= 60) "${overspeed / 60}m ${overspeed % 60}s" else "${overspeed}s"
@@ -152,7 +172,9 @@ class LiveTrackingFragment : Fragment() {
     }
 
     private fun tripPermissions(): Array<String> {
-        val needsSms = FamilyRepository.protectedContacts().isEmpty() && prefs.familyContactIds.isNotEmpty()
+        val needsSms = prefs.familyContactIds.isNotEmpty() || FamilyRepository.protectedContacts().any {
+            com.marwadi.smartaccidentdetection.data.model.PhoneNumbers.normalize(it.phoneNumber) != null
+        }
         val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (needsSms) permissions.add(Manifest.permission.SEND_SMS)
         return permissions.toTypedArray()
@@ -163,7 +185,7 @@ class LiveTrackingFragment : Fragment() {
             ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED)
 
     private val locationSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (_binding != null && ready() && SosLocationProvider.enabled(requireContext())) beginTrip()
+        if (_binding != null && SosLocationProvider.hasPermission(requireContext()) && SosLocationProvider.enabled(requireContext())) beginTrip()
     }
 
     private fun beginTrip() {
@@ -231,7 +253,7 @@ class LiveTrackingFragment : Fragment() {
                     prefs.familyContactIds = contacts.filterIndexed { index, _ -> chosen[index] }.map { it.id.toString() }.toSet()
                     if (prefs.familyContactIds.isEmpty() && FamilyRepository.protectedContacts().isEmpty()) {
                         LiveTrackingService.stopTracking(requireContext())
-                    } else if (startAfterSave) {
+                    } else if (startAfterSave || (LiveTrackingService.isTracking.value && !ready())) {
                         if (ready()) beginTrip() else permissions.launch(tripPermissions())
                     }
                     updateFamilyLabel()

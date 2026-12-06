@@ -72,7 +72,7 @@ class FamilySmsSender(private val context: Context) {
             val unknown = contacts.size - sent - failed
             val detail = buildString {
                 if (sent > 0) append("SMS sent to $sent ${if (sent == 1) "person" else "people"}; delivery unconfirmed")
-                if (failed > 0) append("${if (isNotEmpty()) ". " else ""}$failed failed; check SIM and signal")
+                if (failed > 0) append("${if (isNotEmpty()) ". " else ""}$failed failed; check your default SMS SIM and signal")
                 if (unknown > 0) append("${if (isNotEmpty()) ". " else ""}$unknown awaiting carrier confirmation")
             }
             return Result(sent, failed, unknown, detail)

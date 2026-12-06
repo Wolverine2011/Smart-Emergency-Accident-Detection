@@ -11,6 +11,7 @@ class TripAlertPolicy(
 
     private var lastSnapshot: Long? = null
     private var lastOverspeed: Long? = null
+    private var lastCheckIn: Long? = null
     private var lastMessage: Long? = null
     private var overSince: Long? = null
     private var lastSample: Long? = null
@@ -51,7 +52,8 @@ class TripAlertPolicy(
     }
 
     fun checkInAllowed(now: Long): Boolean {
-        if (lastMessage?.let { now - it < minimumMessageGapMillis } == true) return false
+        if (lastCheckIn?.let { now - it < minimumMessageGapMillis } == true) return false
+        lastCheckIn = now
         lastMessage = now
         return true
     }

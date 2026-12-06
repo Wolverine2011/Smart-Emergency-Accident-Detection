@@ -83,6 +83,7 @@ object FamilyRepository {
     fun signOut() {
         listener?.cancel()
         listener = null
+        eventUpload?.cancel()
         mutableLinks.value = emptyList()
         mutableTrips.value = null
         local.edit().clear().apply()
@@ -202,9 +203,7 @@ object FamilyRepository {
                     mutableTrips.value = if (includeTrips && dashboardViewers > 0)
                         result.getAsJsonObject("trips")?.let { FamilyTrips(it, System.currentTimeMillis()) } else null
                     status.value = "Family connections synced"
-                    try { flushEvents(currentUid) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { status.value = "Family links synced · queued trip events will retry" }
+                    scheduleEventUpload(currentUid)
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     mutableTrips.value = null
@@ -265,28 +264,36 @@ object FamilyRepository {
     }
 
     // Persist discrete events until the server commits them. The UUID makes a retry idempotent.
-    private val eventLock = kotlinx.coroutines.sync.Mutex()
+    private var eventUpload: Job? = null
     private fun enqueue(kind: String, fields: Map<String, Any?>) {
         val owner = uid ?: return
         if (!ready) return
         val id = UUID.randomUUID().toString()
         local.edit().putString("event:$owner:$id", gson.toJson(mapOf("kind" to kind,
             "data" to fields + ("id" to id)))).apply()
-        scope.launch { runCatching { flushEvents(owner) } }
+        scope.launch { scheduleEventUpload(owner) }
     }
 
-    private suspend fun flushEvents(owner: String) {
-        eventLock.lock()
-        try {
+    private fun scheduleEventUpload(owner: String) {
+        if (eventUpload?.isActive == true || owner != uid) return
+        eventUpload = scope.launch {
             for ((key, value) in local.all) {
                 if (!key.startsWith("event:$owner:") || value !is String) continue
-                val entry = JsonParser.parseString(value).asJsonObject
-                val data: Map<String, Any?> = gson.fromJson(entry["data"], object :
-                    com.google.gson.reflect.TypeToken<Map<String, Any?>>() {}.type)
-                request(entry["kind"].asString, data, owner)
-                local.edit().remove(key).apply()
+                try {
+                    val entry = JsonParser.parseString(value).asJsonObject
+                    val data: Map<String, Any?> = gson.fromJson(entry["data"], object :
+                        com.google.gson.reflect.TypeToken<Map<String, Any?>>() {}.type)
+                    request(entry["kind"].asString, data, owner)
+                    local.edit().remove(key).apply()
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    if (uid != owner) return@launch
+                    status.value = "Queued trip events will retry"
+                    // A failed push can be retried separately from other saved events.
+                    if (e is java.io.IOException) break
+                }
             }
-        } finally { eventLock.unlock() }
+        }
     }
 
     fun checkIn(data: LiveTrackingData) = enqueue("check_in", mapOf(

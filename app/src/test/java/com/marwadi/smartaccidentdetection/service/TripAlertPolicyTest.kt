@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TripAlertPolicyTest {
+    @Test fun checkInCanFollowTheFirstSnapshotAndIntervalsRespectTheSelection() {
+        for (interval in listOf(5,10,15)) {
+            val policy = TripAlertPolicy()
+            assertEquals(TripAlertPolicy.Event.SNAPSHOT, policy.next(0, 30f, 60, interval))
+            assertTrue(policy.checkInAllowed(2000))
+            assertFalse(policy.checkInAllowed(3000))
+            val due = interval * 60_000L
+            assertNull(policy.next(due - 1, 30f, 60, interval))
+            assertEquals(TripAlertPolicy.Event.SNAPSHOT, policy.next(due, 30f, 60, interval))
+        }
+    }
     @Test fun firstFixAndPeriodicSnapshots() {
         val policy = TripAlertPolicy()
         assertEquals(TripAlertPolicy.Event.SNAPSHOT, policy.next(0, null, 60, 5))
