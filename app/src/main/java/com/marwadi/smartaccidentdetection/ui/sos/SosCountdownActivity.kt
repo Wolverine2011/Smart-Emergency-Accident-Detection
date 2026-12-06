@@ -12,13 +12,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.marwadi.smartaccidentdetection.R
-import com.marwadi.smartaccidentdetection.data.db.AppDatabase
-import com.marwadi.smartaccidentdetection.data.model.AccidentRecord
+import com.marwadi.smartaccidentdetection.service.SosDispatcher
 import com.marwadi.smartaccidentdetection.databinding.ActivitySosCountdownBinding
 import com.marwadi.smartaccidentdetection.service.SosSession
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -52,14 +49,15 @@ class SosCountdownActivity : AppCompatActivity() {
         if (requestedId != null && (requestedId != active?.id || active?.result != null)) { finish(); return }
         // Recreated screens must never start a second emergency.
         if (savedId != null && active?.id != savedId) { finish(); return }
-        val event = if (active != null && (active.result == null || savedId == active.id)) active
-            else SosSession.start(this, intent.getFloatExtra(EXTRA_G_FORCE, 0f),
-                intent.getBooleanExtra(EXTRA_IS_SIMULATION, false))
+        val practice = intent.getBooleanExtra(EXTRA_IS_SIMULATION, false)
+        if (practice && active != null && !active.practice && active.result == null) { finish(); return }
+        val event = if (active != null && (savedId == active.id || requestedId == active.id)) active
+            else SosSession.start(this, intent.getFloatExtra(EXTRA_G_FORCE, 0f), practice)
         eventId = event.id
         binding.tvImpactGForce.text = if (event.impact > 0) String.format(Locale.US, "Possible impact: %.1fG", event.impact) else "Manual SOS"
-        binding.tvLocationDisplay.text = "A fresh GPS fix is requested when the countdown ends."
+        binding.tvLocationDisplay.text = if (event.practice) "Practice countdown" else "Finding your location for the SOS text…"
         lifecycleScope.launch {
-            AppDatabase.getDatabase(this@SosCountdownActivity).contactDao().getActiveContacts().let {
+            SosDispatcher(applicationContext).recipients().let {
                 binding.tvContactsTarget.text = if (event.practice) "Practice only • no messages or calls"
                     else "${it.size} enabled emergency contacts"
             }
@@ -91,13 +89,13 @@ class SosCountdownActivity : AppCompatActivity() {
                     current.dispatching -> {
                         binding.tvSosTitle.text = if (current.practice) "Finishing practice…" else "Sending SOS…"
                         binding.tvSosSubtitle.text = if (current.practice) "No texts or calls will be made."
-                            else "Getting a fresh GPS fix. Your phone will request the contact call and confirm SMS submission."
+                            else "Submitting the SOS text. If GPS arrives late, a separate text will share the map link."
                         binding.btnCancelSos.text = "Call 108"
                     }
                     else -> {
                         binding.tvSosTitle.text = if (current.practice) "Practice SOS" else "Help is one countdown away"
                         binding.tvSosSubtitle.text = if (current.practice) "Try the alarm and cancel button. No one will be contacted."
-                            else "We will text your location and request a call to your first emergency contact."
+                            else "At zero, your phone will text your emergency contacts and include a fresh location if available."
                         binding.btnCancelSos.text = "I’m safe • cancel SOS"
                     }
                 }

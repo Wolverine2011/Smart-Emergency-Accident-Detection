@@ -11,7 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.marwadi.smartaccidentdetection.R
-import com.marwadi.smartaccidentdetection.data.db.AppDatabase
+import com.marwadi.smartaccidentdetection.service.SosDispatcher
 import com.marwadi.smartaccidentdetection.data.pref.AppPreferences
 import com.marwadi.smartaccidentdetection.databinding.ActivityGuardianTimerBinding
 import com.marwadi.smartaccidentdetection.service.GuardianTimerManager
@@ -124,8 +124,7 @@ class GuardianTimerActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val hasContacts = withContext(Dispatchers.IO) {
                 runCatching {
-                    AppDatabase.getDatabase(this@GuardianTimerActivity)
-                        .contactDao().getActiveContacts().isNotEmpty()
+                    SosDispatcher(applicationContext).recipients().isNotEmpty()
                 }.getOrDefault(false)
             }
             if (!hasContacts) {

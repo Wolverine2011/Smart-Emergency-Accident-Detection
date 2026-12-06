@@ -15,90 +15,91 @@ import com.marwadi.smartaccidentdetection.data.db.AppDatabase
 import com.marwadi.smartaccidentdetection.data.model.AccidentRecord
 import com.marwadi.smartaccidentdetection.data.model.PhoneNumbers
 import com.marwadi.smartaccidentdetection.data.pref.AppPreferences
+import com.marwadi.smartaccidentdetection.family.FamilyRepository
 import kotlinx.coroutines.*
 
 class SosDispatcher(private val context: Context) {
     private val db = AppDatabase.getDatabase(context)
     private val prefs = AppPreferences(context)
 
-    fun dispatchSos(
-        impactGForce: Float,
-        isTest: Boolean = false,
-        onResult: ((SosDispatchResult) -> Unit)? = null
-    ) {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            val result = try {
-                if (isTest) {
-                    db.accidentDao().insertRecord(AccidentRecord(latitude = 0.0, longitude = 0.0,
-                        address = "Practice only", impactGForce = impactGForce, status = "Simulation Test"))
-                    SosDispatchResult(isSimulation = true)
-                } else {
-                    val fix = SosLocationProvider.freshFix(context, timeoutMillis = 10_000)
-                    val lat = fix?.latitude ?: 0.0
-                    val lng = fix?.longitude ?: 0.0
-                    val hasLocation = fix != null
-                    val mapLink = if (hasLocation) "https://maps.google.com/?q=$lat,$lng" else null
+    suspend fun recipients() =
+        (FamilyRepository.protectedContacts() + db.contactDao().getActiveContacts())
+            .mapNotNull { contact -> PhoneNumbers.normalize(contact.phoneNumber)?.let { contact.copy(phoneNumber = it) } }
+            .distinctBy { it.phoneNumber }
 
-                    val contacts = (com.marwadi.smartaccidentdetection.family.FamilyRepository.protectedContacts() + db.contactDao().getActiveContacts()).mapNotNull { contact ->
-                        PhoneNumbers.normalize(contact.phoneNumber)?.let { contact.copy(phoneNumber = it) }
-                    }.distinctBy { it.phoneNumber }
+    suspend fun dispatchSos(impactGForce: Float, practice: Boolean): SosDispatchResult = withContext(Dispatchers.IO) {
+        try {
+            if (practice) {
+                db.accidentDao().insertRecord(AccidentRecord(latitude = 0.0, longitude = 0.0,
+                    address = "Practice only", impactGForce = impactGForce, status = "Simulation Test"))
+                SosDispatchResult(isSimulation = true)
+            } else sendEmergency(impactGForce)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { SosDispatchResult(detail = "Could not complete SOS. Call your emergency contact. ${e.localizedMessage.orEmpty()}") }
+    }
 
-                    val message = buildString {
-                        appendLine("EMERGENCY SOS: ${prefs.userName.ifBlank { "User" }} may need help.")
-                        if (hasLocation) {
-                            appendLine("Measured location: $mapLink")
-                            appendLine("GPS: ${fix?.description()}")
-                        } else {
-                            appendLine("Location: GPS coordinates unavailable; please call immediately.")
-                        }
-                        if (impactGForce > 0) appendLine("Possible impact: %.1fG".format(java.util.Locale.US, impactGForce))
-                        if (prefs.userPhone.isNotBlank()) appendLine("Phone: ${prefs.userPhone}")
-                        appendLine("Vehicle: ${prefs.vehicleType}")
-                        if (prefs.bloodGroup.isNotBlank()) appendLine("Blood Group: ${prefs.bloodGroup}")
-                        append("Automated alert. Please call and arrange help.")
-                    }
-
-                    if (hasLocation) {
-                        com.marwadi.smartaccidentdetection.family.FamilyRepository.emergencyAlert(
-                            lat, lng,
-                            reason = if (impactGForce > 0) "CRASH_IMPACT_%.1fG".format(java.util.Locale.US, impactGForce) else "TIMER_OVER_SOS",
-                            impact = impactGForce
-                        )
-                    }
-
-                    var call = "No call requested"
-                    suspend fun requestCall() { call = withContext(Dispatchers.Main) {
-                        when {
-                            !prefs.isAutoCallEnabled -> "Automatic calling is off"
-                            contacts.isEmpty() -> "No valid emergency contact to call"
-                            else -> initiatePhoneCall(contacts.first().phoneNumber)
-                        }
-                    } }
-                    val sent = try {
-                        FamilySmsSender(context.applicationContext).send(contacts, message, onSubmitted = { requestCall() })
-                    } catch (_: Exception) {
-                        FamilySmsSender.Result(0, contacts.size, 0, "SMS submission failed")
-                    }
-                    // Missing SMS permission or hardware must not prevent the emergency call.
-                    if (call == "No call requested") requestCall()
-                    val outcome = SosDispatchResult(contacts.size, sent.sent, sent.failed, sent.unknown, call, location = fix,
-                        detail = if (contacts.isEmpty()) "Add an emergency contact first. No SMS or call was made." else "")
-                    db.accidentDao().insertRecord(AccidentRecord(
-                        latitude = fix?.latitude ?: 0.0, longitude = fix?.longitude ?: 0.0,
-                        address = fix?.description() ?: "GPS unavailable",
-                        impactGForce = impactGForce,
-                        status = if (sent.sent > 0) "SOS Sent" else "SOS Unconfirmed",
-                        cancelReason = outcome.summary(),
-                        contactsAlertedCount = sent.sent))
-                    outcome
-                }
-            } catch (e: Exception) {
-                SosDispatchResult(detail = "SOS could not complete. Use the emergency call button. ${e.localizedMessage.orEmpty()}")
-            }
-            withContext(Dispatchers.Main) {
-                onResult?.invoke(result)
+    private suspend fun sendEmergency(impact: Float): SosDispatchResult = coroutineScope {
+        val contacts = recipients()
+        fun publishLocation(location: SosLocationFix) {
+            runCatching {
+                FamilyRepository.emergencyAlert(location.latitude, location.longitude,
+                    reason = if (impact > 0) "CRASH_IMPACT_%.1fG".format(java.util.Locale.US, impact) else "TIMER_OVER_SOS",
+                    impact = impact)
             }
         }
+        val expiredAt = System.currentTimeMillis()
+        val fix = SosLocationProvider.recentFix(context)?.also(::publishLocation)
+        val lateFix = if (fix == null && (contacts.isNotEmpty() || FamilyRepository.ready)) async {
+            SosLocationProvider.fixAfterExpiry(context, expiredAt)?.also(::publishLocation)
+        } else null
+        val name = prefs.userName.ifBlank { "User" }
+        val message = buildString {
+            appendLine("EMERGENCY SOS: $name may need help. Please call.")
+            if (fix != null) appendLine(fix.messageText()) else appendLine("Current location unavailable.")
+            if (impact > 0) appendLine("Possible impact: %.1fG".format(java.util.Locale.US, impact))
+            if (prefs.userPhone.isNotBlank()) appendLine("Phone: ${prefs.userPhone}")
+            if (prefs.vehicleType.isNotBlank()) appendLine("Vehicle: ${prefs.vehicleType}")
+            if (prefs.bloodGroup.isNotBlank()) append("Blood group: ${prefs.bloodGroup}")
+        }.trimEnd()
+        val sender = FamilySmsSender(context)
+        var call = "No call requested"
+        suspend fun requestCall() {
+            call = when {
+                !prefs.isAutoCallEnabled -> "Automatic calling is off"
+                contacts.isEmpty() -> "No emergency number to call"
+                else -> withContext(Dispatchers.Main) { initiatePhoneCall(contacts.first().phoneNumber) }
+            }
+        }
+        val sent = try {
+            sender.send(contacts, message, onSubmitted = { requestCall() })
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { FamilySmsSender.Result(0, contacts.size, 0, "SMS submission failed. Check the default SIM.") }
+        if (call == "No call requested") requestCall()
+
+        // An absent GPS fix must never hold up the first text or the emergency call.
+        val smsSubmitted = sent.sent + sent.unknown > 0
+        val updated = if (smsSubmitted || FamilyRepository.ready) lateFix?.await() else null
+        lateFix?.cancel()
+        val followUp = updated?.takeIf { smsSubmitted }?.let {
+            try { sender.send(contacts, "Emergency SOS location for $name\n${it.messageText()}").detail }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { "Location SMS submission failed" }
+        }
+        val location = fix ?: updated
+        val detail = buildString {
+            append(if (contacts.isEmpty()) "Add an enabled emergency contact with a complete phone number." else sent.detail)
+            if (followUp != null) append("\nLocation update: $followUp")
+            append("\n$call")
+        }
+        val outcome = SosDispatchResult(contacts.size, sent.sent, sent.failed, sent.unknown, call, location = location, detail = detail)
+        runCatching {
+            db.accidentDao().insertRecord(AccidentRecord(
+                latitude = location?.latitude ?: 0.0, longitude = location?.longitude ?: 0.0,
+                address = location?.description() ?: "GPS unavailable", impactGForce = impact,
+                status = if (sent.sent > 0) "SOS Sent" else "SOS Unconfirmed",
+                cancelReason = outcome.summary(), contactsAlertedCount = sent.sent))
+        }
+        outcome
     }
 
     private fun initiatePhoneCall(number: String): String {

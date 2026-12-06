@@ -16,7 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.marwadi.smartaccidentdetection.R
-import com.marwadi.smartaccidentdetection.data.db.AppDatabase
+import com.marwadi.smartaccidentdetection.service.SosDispatcher
 import com.marwadi.smartaccidentdetection.data.model.EmergencyContact
 import com.marwadi.smartaccidentdetection.data.pref.AppPreferences
 import com.marwadi.smartaccidentdetection.databinding.ActivityMedicalIdBinding
@@ -93,7 +93,7 @@ class MedicalIdActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val contacts = withContext(Dispatchers.IO) {
                 runCatching {
-                    AppDatabase.getDatabase(this@MedicalIdActivity).contactDao().getActiveContacts()
+                    SosDispatcher(applicationContext).recipients()
                 }.getOrDefault(emptyList())
             }
             if (contacts.isEmpty()) {

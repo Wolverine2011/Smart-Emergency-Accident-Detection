@@ -43,10 +43,10 @@ for p in (root/'app/src/main/java').rglob('*.kt'):
     if len(classes) == 1 and classes[0] in layouts:
         xml=trees[layouts[classes[0]]]
         ids={camel(n.get(android+'id').split('/')[-1]) for n in xml.iter() if n.get(android+'id')}
-        for prop in set(re.findall(r'\bbinding\.(\w+)',code)) - {'root'}:
+        for prop in set(re.findall(r'(?<!::)\bbinding\.(\w+)',code)) - {'root'}:
             binding_checks += 1
             if prop not in ids: problems.append(f'{p.name}: missing bound view {prop}')
-    for kind, name in re.findall(r'\bR\.(id|color|drawable|anim|layout|string)\.(\w+)',code):
+    for kind, name in re.findall(r'\bR\.(id|color|drawable|anim|layout|string)\.(\w+)\b(?!\*)',code):
         if name not in resource_names.get(kind,set()) and f'android.R.{kind}.{name}' not in code:
             problems.append(f'{p.name}: missing R.{kind}.{name}')
 

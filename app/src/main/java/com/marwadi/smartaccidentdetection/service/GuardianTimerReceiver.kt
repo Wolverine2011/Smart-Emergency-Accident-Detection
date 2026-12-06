@@ -40,7 +40,7 @@ class GuardianTimerReceiver : BroadcastReceiver() {
 
         // An emergency already running takes precedence; never stack two.
         val existing = SosSession.state.value
-        if (existing != null && existing.result == null) return
+        if (existing != null && !existing.practice && existing.result == null) return
 
         // impact = 0 marks this as a non-impact alert, exactly like a manual SOS,
         // so the outgoing message does not claim a crash was detected.

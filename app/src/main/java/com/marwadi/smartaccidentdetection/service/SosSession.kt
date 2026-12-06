@@ -10,6 +10,7 @@ import com.marwadi.smartaccidentdetection.data.model.AccidentRecord
 import android.app.NotificationManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
@@ -25,13 +26,15 @@ object SosSession {
     private var vibrator: Vibrator? = null
 
     fun start(context: Context, impact: Float, practice: Boolean): Event {
-        mutable.value?.takeIf { it.result == null }?.let { return it }
+        mutable.value?.takeIf { it.result == null }?.let { active ->
+            if (!active.practice || practice) return active
+            timer?.cancel()
+            silence(active.id)
+        }
         val app = context.applicationContext
         val prefs = AppPreferences(app)
         val deadline = SystemClock.elapsedRealtime() + prefs.countdownSeconds * 1000L
         val event = Event(UUID.randomUUID().toString(), impact, practice, deadline, prefs.countdownSeconds)
-        // Seed cache from any AccidentDetectionService location before pre-fetching
-        SosLocationProvider.preFetch(app)
         mutable.value = event
         if (!practice) runCatching {
             androidx.core.content.ContextCompat.startForegroundService(app,
@@ -42,17 +45,20 @@ object SosSession {
         vibrator = app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         runCatching { vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 300, 600, 700), 0)) }
         timer = scope.launch {
+            val tracking = if (practice) null else launch {
+                SosLocationProvider.updates(app).catch { e -> android.util.Log.w("SOS", "Location updates interrupted", e) }
+                    .collect { /* Updates are cached by the provider for dispatch. */ }
+            }
             while (SystemClock.elapsedRealtime() < deadline) {
                 mutable.value = event.copy(remaining = SosSafety.secondsRemaining(deadline, SystemClock.elapsedRealtime()))
                 delay(200)
             }
+            tracking?.cancel()
             silence(event.id)
             mutable.value = event.copy(remaining = 0, dispatching = true)
-            SosDispatcher(app).dispatchSos(impact, isTest = practice,
-                onResult = { result ->
-                    if (mutable.value?.id == event.id) mutable.value = event.copy(remaining = 0, result = result)
-                    app.getSystemService(NotificationManager::class.java).cancel(1003)
-                })
+            val result = SosDispatcher(app).dispatchSos(impact, practice)
+            if (mutable.value?.id == event.id) mutable.value = event.copy(remaining = 0, result = result)
+            app.getSystemService(NotificationManager::class.java).cancel(1003)
         }
         return event
     }
@@ -67,7 +73,7 @@ object SosSession {
         app.getSystemService(NotificationManager::class.java).cancel(1003)
         scope.launch(Dispatchers.IO) {
             AppDatabase.getDatabase(app).accidentDao().insertRecord(AccidentRecord(
-                latitude = 0.0, longitude = 0.0, address = "Cancelled before location request",
+                latitude = 0.0, longitude = 0.0, address = "Cancelled before SOS dispatch",
                 impactGForce = event.impact, status = "Cancelled by User", cancelReason = "User confirmed safe"))
         }
         return true

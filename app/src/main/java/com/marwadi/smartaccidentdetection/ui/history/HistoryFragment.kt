@@ -62,7 +62,7 @@ class HistoryFragment : Fragment() {
     }
 
     private fun observeHistory() {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             db.accidentDao().getAllRecords().collectLatest { records ->
                 if (records.isEmpty()) {
                     binding.layoutEmptyHistory.visibility = View.VISIBLE

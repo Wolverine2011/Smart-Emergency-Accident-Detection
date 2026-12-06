@@ -72,9 +72,13 @@ class HistoryAdapter(
             binding.tvHistoryMapLink.visibility = if (record.latitude == 0.0 && record.longitude == 0.0) View.GONE else View.VISIBLE
 
             binding.tvHistoryMapLink.setOnClickListener {
-                val uri = Uri.parse("geo:${record.latitude},${record.longitude}?q=${record.latitude},${record.longitude}(Incident+Location)")
-                val intent = Intent(Intent.ACTION_VIEW, uri)
-                binding.root.context.startActivity(intent)
+                val context = binding.root.context
+                val uri = Uri.parse("https://maps.google.com/?q=${record.latitude},${record.longitude}")
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(context, "No maps app or browser is available", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

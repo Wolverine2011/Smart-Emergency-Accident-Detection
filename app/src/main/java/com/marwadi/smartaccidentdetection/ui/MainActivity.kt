@@ -63,11 +63,17 @@ class MainActivity : AppCompatActivity() {
         requestRequiredPermissions()
         initializeDefaultContactsIfEmpty()
         setupBottomNavigation()
+        savedInstanceState?.let { binding.liquidNav.setSelectedItemIdSilently(it.getInt("selectedTab", R.id.nav_dashboard)) }
         GuardianTimerManager.refresh(this)
 
         if (savedInstanceState == null) {
             loadFragment(DashboardFragment())
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::binding.isInitialized) outState.putInt("selectedTab", binding.liquidNav.selectedItemId)
     }
 
     override fun onResume() {

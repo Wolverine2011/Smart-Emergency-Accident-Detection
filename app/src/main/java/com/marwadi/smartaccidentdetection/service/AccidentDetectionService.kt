@@ -190,7 +190,7 @@ class AccidentDetectionService : Service() {
     private fun onAccidentDetected(impactGForce: Float) {
         Log.w(TAG, "EMERGENCY ACCIDENT DETECTED! G-Force: $impactGForce")
 
-        if (SosSession.state.value?.let { it.result == null } == true) return
+        if (SosSession.state.value?.let { !it.practice && it.result == null } == true) return
         val event = SosSession.start(this, impactGForce, false)
         val intent = Intent(this, SosCountdownActivity::class.java).apply {
             putExtra("sos_event_id", event.id)

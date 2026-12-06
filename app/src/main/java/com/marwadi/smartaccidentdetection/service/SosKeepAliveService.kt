@@ -17,7 +17,8 @@ class SosKeepAliveService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     override fun onCreate() {
         super.onCreate()
-        val open = PendingIntent.getActivity(this, 1005, Intent(this, SosCountdownActivity::class.java),
+        val open = PendingIntent.getActivity(this, 1005, Intent(this, SosCountdownActivity::class.java)
+            .putExtra("sos_event_id", SosSession.state.value?.id ?: ""),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         try {
             startForeground(1005, NotificationCompat.Builder(this, SmartAccidentApp.CHANNEL_SOS_ALERT_ID)
