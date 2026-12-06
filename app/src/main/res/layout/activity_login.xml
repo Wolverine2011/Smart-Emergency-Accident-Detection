@@ -456,7 +456,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:gravity="center"
-                android:text="Powered by Firebase Authentication &amp; Cloud Firestore. Your credentials and safety data are stored securely." />
+                android:text="Sign-in is secured by Firebase Authentication." />
 
         </LinearLayout>
     </ScrollView>

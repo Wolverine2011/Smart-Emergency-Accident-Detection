@@ -17,6 +17,9 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
   for (const [uid,role] of [["driver","normal"],["parent","parent"],["other","parent"]])
     await run(uid,"finishAccount",{mode:"register",role,name:uid});
   assert.equal((await run("driver","finishAccount",{mode:"login"})).role,"normal");
+  await assert.rejects(run("driver","contactPhone",{phone:"+91"}),{status:400});
+  await run("driver","contactPhone",{phone:"+919876543210",uid:"parent"});
+  assert.equal((await run("parent","finishAccount",{mode:"login"})).phone,"");
   const {code} = await run("driver","createInvite");
   await assert.rejects(run("driver","createInvite"),{status:429});
   const {id} = await run("parent","redeemInvite",{code});
@@ -59,9 +62,15 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
     await run("driver",kind,event);
     await run("driver",kind,event);
   }
+  const endedAt = fix.capturedAt + 2000;
+  await run("driver","safe_arrival",{id:randomUUID(),capturedAt:endedAt});
   await run("driver","telemetry",fix);
-  assert.equal((await read("parent")).telemetry.active,false);
-  assert.equal((await read("parent")).events.length,3);
+  const ended = (await overview("parent")).trips.driver.telemetry;
+  assert.equal(ended.active,false);
+  assert.equal(ended.latitude,fix.latitude);
+  assert.equal(ended.locationCapturedAt,fix.capturedAt+1);
+  assert.equal((await overview("parent")).links.find(l=>l.childId==="driver").childPhone,"+919876543210");
+  assert.equal((await read("parent")).events.length,4);
   await assert.rejects(read("other"),{status:403});
   await run("driver","changeLink",{id,action:"requestRemoval"});
   assert.equal((await overview("parent")).trips.driver.telemetry.active,false);

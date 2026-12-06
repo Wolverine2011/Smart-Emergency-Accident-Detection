@@ -34,9 +34,9 @@ class SosDispatcher(private val context: Context) {
                     SosDispatchResult(isSimulation = true)
                 } else {
                     val fix = SosLocationProvider.freshFix(context, timeoutMillis = 10_000)
-                    val lat = fix?.latitude ?: prefs.lastKnownLatitude
-                    val lng = fix?.longitude ?: prefs.lastKnownLongitude
-                    val hasLocation = lat != 0.0 && lng != 0.0 && lat in -90.0..90.0 && lng in -180.0..180.0
+                    val lat = fix?.latitude ?: 0.0
+                    val lng = fix?.longitude ?: 0.0
+                    val hasLocation = fix != null
                     val mapLink = if (hasLocation) "https://maps.google.com/?q=$lat,$lng" else null
 
                     val contacts = (com.marwadi.smartaccidentdetection.family.FamilyRepository.protectedContacts() + db.contactDao().getActiveContacts()).mapNotNull { contact ->
@@ -46,12 +46,8 @@ class SosDispatcher(private val context: Context) {
                     val message = buildString {
                         appendLine("EMERGENCY SOS: ${prefs.userName.ifBlank { "User" }} may need help.")
                         if (hasLocation) {
-                            appendLine("Real-time Location: $mapLink")
-                            if (fix != null) {
-                                appendLine("GPS: ${fix.description()}")
-                            } else {
-                                appendLine("Coordinates: %.5f, %.5f".format(java.util.Locale.US, lat, lng))
-                            }
+                            appendLine("Measured location: $mapLink")
+                            appendLine("GPS: ${fix?.description()}")
                         } else {
                             appendLine("Location: GPS coordinates unavailable; please call immediately.")
                         }

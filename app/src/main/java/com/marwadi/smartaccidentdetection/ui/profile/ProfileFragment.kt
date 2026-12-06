@@ -49,7 +49,6 @@ class ProfileFragment : Fragment() {
         prefs = AppPreferences(requireContext())
 
         populateData()
-        binding.etProfilePhone.isEnabled = false
         val family = com.google.android.material.button.MaterialButton(requireContext()).apply {
             text = if (com.marwadi.smartaccidentdetection.family.FamilyRepository.role == "parent") "Open family dashboard" else "Family connections"
             isAllCaps = false
@@ -62,7 +61,7 @@ class ProfileFragment : Fragment() {
 
     private fun populateData() {
         binding.etProfileName.setText(prefs.userName)
-        binding.etProfilePhone.setText(prefs.userPhone)
+        binding.etProfilePhone.setText(if (FamilyRepository.ready) FamilyRepository.phone else prefs.userPhone)
         binding.etVehicleType.setText(prefs.vehicleType)
         binding.etBloodGroup.setText(prefs.bloodGroup)
         binding.etMedicalNotes.setText(prefs.medicalConditions.ifBlank { prefs.allergies })
@@ -171,30 +170,16 @@ class ProfileFragment : Fragment() {
                 binding.etProfilePhone.error = getString(R.string.profile_invalid_phone)
                 return@setOnClickListener
             }
-            prefs.userName = binding.etProfileName.text?.toString()?.trim().orEmpty()
-            prefs.userPhone = phone
-            prefs.vehicleType = binding.etVehicleType.text?.toString()?.trim().orEmpty()
-            prefs.bloodGroup = binding.etBloodGroup.text?.toString()?.trim().orEmpty()
-            prefs.medicalConditions = binding.etMedicalNotes.text?.toString()?.trim().orEmpty()
-
-            prefs.sosSoundChoice = selectedSound()
-            prefs.sensitivityLevel = when (binding.toggleSensitivity.checkedButtonId) {
-                R.id.btnSensLow -> "LOW"
-                R.id.btnSensHigh -> "HIGH"
-                else -> "MEDIUM"
+            viewLifecycleOwner.lifecycleScope.launch {
+                binding.btnSaveProfile.isEnabled = false
+                try {
+                    if (FamilyRepository.ready && phone != FamilyRepository.phone) FamilyRepository.updateContactPhone(phone)
+                    saveProfile(phone)
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) {
+                    binding.etProfilePhone.error = e.localizedMessage ?: "Could not save your contact number"
+                } finally { _binding?.btnSaveProfile?.isEnabled = true }
             }
-            prefs.countdownSeconds = countdownFor(binding.toggleCountdown.checkedButtonId)
-
-            prefs.isAutoCallEnabled = binding.switchAutoCall.isChecked
-            prefs.isSirenEnabled = binding.switchSiren.isChecked
-            if (AccidentDetectionService.isRunning) {
-                requireContext().startService(
-                    Intent(requireContext(), AccidentDetectionService::class.java).setAction("REFRESH_SETTINGS")
-                )
-            }
-
-            binding.btnSaveProfile.tickHaptic()
-            Toast.makeText(requireContext(), getString(R.string.profile_saved), Toast.LENGTH_SHORT).show()
         }
 
         binding.btnLogout.setOnClickListener {
@@ -244,6 +229,33 @@ class ProfileFragment : Fragment() {
         preview?.stop()
         _binding?.btnPreviewSound?.text = getString(R.string.profile_sound_preview)
         super.onStop()
+    }
+
+    private fun saveProfile(phone: String) {
+        prefs.userName = binding.etProfileName.text?.toString()?.trim().orEmpty()
+        prefs.userPhone = phone
+        prefs.vehicleType = binding.etVehicleType.text?.toString()?.trim().orEmpty()
+        prefs.bloodGroup = binding.etBloodGroup.text?.toString()?.trim().orEmpty()
+        prefs.medicalConditions = binding.etMedicalNotes.text?.toString()?.trim().orEmpty()
+
+        prefs.sosSoundChoice = selectedSound()
+        prefs.sensitivityLevel = when (binding.toggleSensitivity.checkedButtonId) {
+            R.id.btnSensLow -> "LOW"
+            R.id.btnSensHigh -> "HIGH"
+            else -> "MEDIUM"
+        }
+        prefs.countdownSeconds = countdownFor(binding.toggleCountdown.checkedButtonId)
+
+        prefs.isAutoCallEnabled = binding.switchAutoCall.isChecked
+        prefs.isSirenEnabled = binding.switchSiren.isChecked
+        if (AccidentDetectionService.isRunning) {
+            requireContext().startService(
+                Intent(requireContext(), AccidentDetectionService::class.java).setAction("REFRESH_SETTINGS")
+            )
+        }
+
+        binding.btnSaveProfile.tickHaptic()
+        Toast.makeText(requireContext(), getString(R.string.profile_saved), Toast.LENGTH_SHORT).show()
     }
 
     private fun selectedSound(): String = when (binding.toggleSosSound.checkedButtonId) {

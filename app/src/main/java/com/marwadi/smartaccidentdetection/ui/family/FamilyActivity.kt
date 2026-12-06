@@ -37,7 +37,7 @@ class FamilyActivity : AccountScreen() {
         if (!FamilyRepository.ready) { startActivity(Intent(this, LoginActivity::class.java)); finish(); return }
 
         label(if (FamilyRepository.role == "parent") "Family dashboard" else "Your family connections", 28f)
-        label("${FamilyRepository.name} · ${FamilyRepository.phone}")
+        label(listOf(FamilyRepository.name, FamilyRepository.phone).filter { it.isNotBlank() }.joinToString(" · "))
         status = label("", 14f)
         button("Back to safety dashboard") { finish() }
 
@@ -154,7 +154,7 @@ class FamilyActivity : AccountScreen() {
             val parent = FamilyRepository.role == "parent"
             val box = card(cards)
             label(if (parent) link.childName else link.parentName, 22f, box)
-            label(if (parent) link.childPhone else link.parentPhone, 15f, box)
+            label(com.marwadi.smartaccidentdetection.data.model.PhoneNumbers.normalize(if (parent) link.childPhone else link.parentPhone) ?: "Phone number not added", 15f, box)
             label(when (link.status) {
                 "pending" -> if (parent) "Waiting for driver approval" else "Review this parent’s request to see your trips"
                 "removal_requested" -> "Removal requested · emergency contact remains active"
@@ -200,17 +200,20 @@ class FamilyActivity : AccountScreen() {
         val live = label("Waiting for trip update…", 18f, box)
         val history = label("Loading trip events...", 14f, box)
         var location: Uri? = null
-        button("Open latest shared location in Google Maps", box) {
-            location?.let { runCatching { startActivity(Intent(Intent.ACTION_VIEW,it)) } }
-                ?: Toast.makeText(this,"No shared location available",Toast.LENGTH_SHORT).show()
-        }
+        val mapStatus = label("", 14f, box)
+        val maps = button("Open latest shared location in Google Maps", box) {
+            location?.let { uri -> runCatching { startActivity(Intent(Intent.ACTION_VIEW,uri)) }
+                .onFailure { Toast.makeText(this,"Install a maps app or browser to open this location",Toast.LENGTH_SHORT).show() } }
+        }.apply { isEnabled = false }
         watchers.add(lifecycleScope.launch {
             FamilyRepository.trips.collect { snapshot ->
                 try {
                     val result = snapshot?.byDriver?.getAsJsonObject(link.childId)
                     if (result == null) {
                         location = null
-                        live.text = "Waiting for a current trip update…"
+                        maps.isEnabled = false
+                        mapStatus.text = ""
+                        live.text = "Syncing shared trip with the family service…"
                         history.text = ""
                         return@collect
                     }
@@ -225,10 +228,21 @@ class FamilyActivity : AccountScreen() {
                         age !in 0L until 30_000L -> "Trip update stale"
                         else -> "Live speed: ${speed?.let { "$it km/h" } ?: "unavailable"} · updated ${age/1000}s ago"
                     }
-                    val lat = fix?.get("latitude")?.asDouble
-                    val lon = fix?.get("longitude")?.asDouble
-                    location = if (lat != null && lon != null && (lat != 0.0 || lon != 0.0))
-                        Uri.parse("https://maps.google.com/?q=$lat,$lon") else null
+                    val points = (sequenceOf(fix) + result.getAsJsonArray("events").asSequence().map { it.asJsonObject })
+                        .filterNotNull().mapNotNull { point ->
+                            val lat = point.get("latitude")?.takeUnless { it.isJsonNull }?.asDouble ?: return@mapNotNull null
+                            val lon = point.get("longitude")?.takeUnless { it.isJsonNull }?.asDouble ?: return@mapNotNull null
+                            if (lat !in -90.0..90.0 || lon !in -180.0..180.0 || (lat == 0.0 && lon == 0.0)) return@mapNotNull null
+                            val time = (point.get("locationCapturedAt") ?: point.get("capturedAt")).asLong
+                            time to Uri.parse("https://maps.google.com/?q=$lat,$lon")
+                        }
+                    val latest = points.maxByOrNull { it.first }
+                    location = latest?.second
+                    maps.isEnabled = latest != null
+                    val accuracy = fix?.get("accuracy")?.takeIf { latest?.first == captured }?.asDouble?.toInt()
+                    mapStatus.text = latest?.let { "Last shared location · " + DateFormat.getDateTimeInstance().format(Date(it.first)) +
+                        (accuracy?.let { metres -> " · ±$metres m" } ?: "") }
+                        ?: "A map will appear when the driver shares a location during a trip."
                     history.text = result.getAsJsonArray("events").joinToString("\n") { item ->
                         val event = item.asJsonObject
                         val title = when (event["kind"].asString) {
@@ -242,6 +256,8 @@ class FamilyActivity : AccountScreen() {
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     location = null
+                    maps.isEnabled = false
+                    mapStatus.text = ""
                     live.text = "Trip updates unavailable"
                     history.text = ""
                 }

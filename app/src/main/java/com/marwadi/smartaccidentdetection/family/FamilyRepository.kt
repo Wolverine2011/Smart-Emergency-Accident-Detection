@@ -66,7 +66,7 @@ object FamilyRepository {
     val ready: Boolean get() = uid?.let { it == local.getString("readyUid", null) && local.getString("apiOrigin", null) == BuildConfig.FAMILY_API_BASE_URL } == true
     val role: String get() = local.getString("role", "normal") ?: "normal"
     val name: String get() = local.getString("name", "") ?: ""
-    val phone: String get() = local.getString("phone", "") ?: ""
+    val phone: String get() = com.marwadi.smartaccidentdetection.data.model.PhoneNumbers.normalize(local.getString("phone", "").orEmpty()).orEmpty()
     val email: String get() = local.getString("email", "") ?: (if (configured) FirebaseAuth.getInstance().currentUser?.email.orEmpty() else "")
 
     fun initialize(app: Context) {
@@ -111,7 +111,7 @@ object FamilyRepository {
                 "check_in" -> "check-in"
                 "safe_arrival" -> "trip-end"
                 "sos_alert" -> "sos"
-                "links", "trip", "device", "overspeed" -> op
+                "links", "trip", "device", "overspeed", "contact-phone" -> op
                 else -> error("Unknown family operation")
             }
             val connection = URL("$origin/api/family/$route").openConnection() as HttpsURLConnection
@@ -168,6 +168,13 @@ object FamilyRepository {
         finishAccountDirect(mode, displayName, cleanPhone, accountRole)
     }
 
+    suspend fun updateContactPhone(number: String) {
+        val saved = request("contact-phone", mapOf("phone" to number))["phone"].asString
+        local.edit().putString("phone", saved).apply()
+        AppPreferences(context).userPhone = saved
+        connect()
+    }
+
     fun openDashboard() {
         dashboardViewers++
         connect()
@@ -195,7 +202,9 @@ object FamilyRepository {
                     mutableTrips.value = if (includeTrips && dashboardViewers > 0)
                         result.getAsJsonObject("trips")?.let { FamilyTrips(it, System.currentTimeMillis()) } else null
                     status.value = "Family connections synced"
-                    flushEvents(currentUid)
+                    try { flushEvents(currentUid) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { status.value = "Family links synced · queued trip events will retry" }
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     mutableTrips.value = null
@@ -225,7 +234,7 @@ object FamilyRepository {
                 id = -1L - index,
                 name = link.parentName.ifBlank { "Parent Guardian" },
                 phoneNumber = link.parentPhone,
-                relation = "Linked family · approval required",
+                relation = "Linked family",
                 priority = 0
             )
         }
@@ -249,7 +258,7 @@ object FamilyRepository {
         scope.launch {
             try {
                 request("telemetry",mapOf("latitude" to data.lat, "longitude" to data.lng,
-                    "speed" to data.speedKmh, "limit" to limit, "capturedAt" to data.timestamp), owner)
+                    "speed" to data.speedKmh, "accuracy" to data.accuracyMetres, "limit" to limit, "capturedAt" to data.timestamp), owner)
             } catch (e: Exception) { status.value = "Trip update unavailable" }
             finally { if (generation == tripGeneration) telemetryPending = false }
         }
@@ -283,9 +292,16 @@ object FamilyRepository {
     fun checkIn(data: LiveTrackingData) = enqueue("check_in", mapOf(
         "capturedAt" to System.currentTimeMillis(), "latitude" to data.lat, "longitude" to data.lng))
 
-    fun endTrip() {
+    fun endTrip(last: LiveTrackingData?) {
         tripGeneration++
-        enqueue("safe_arrival",mapOf("capturedAt" to System.currentTimeMillis()))
+        val end = System.currentTimeMillis()
+        val fields = mutableMapOf<String, Any?>("capturedAt" to end)
+        if (last != null && last.timestamp in 1..end) {
+            fields["latitude"] = last.lat
+            fields["longitude"] = last.lng
+            fields["locationCapturedAt"] = last.timestamp
+        }
+        enqueue("safe_arrival", fields)
     }
 
     fun overspeed(data: LiveTrackingData, limit: Int) = enqueue("overspeed",mapOf(

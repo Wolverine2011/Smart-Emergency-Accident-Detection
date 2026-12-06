@@ -45,6 +45,7 @@ class LiveTrackingService : Service() {
     /** Drive Score accumulator for the trip currently in progress. */
     private var metrics: TripMetricsAccumulator? = null
     private var previousFix: Location? = null
+    private var fixRequest: com.google.android.gms.tasks.CancellationTokenSource? = null
     private var sensorManager: SensorManager? = null
     private var systemLocationListener: LocationListener? = null
 
@@ -96,6 +97,9 @@ class LiveTrackingService : Service() {
             ContextCompat.startForegroundService(context, Intent(context, LiveTrackingService::class.java).setAction(ACTION_START))
         }
         fun stopTracking(context: Context) { context.stopService(Intent(context, LiveTrackingService::class.java)) }
+        fun refreshLocation(context: Context) {
+            if (_isTracking.value) context.startService(Intent(context, LiveTrackingService::class.java).setAction("FIND_LOCATION"))
+        }
         fun checkIn(context: Context) {
             if (_isTracking.value) context.startService(Intent(context, LiveTrackingService::class.java).setAction(ACTION_CHECK_IN))
         }
@@ -110,8 +114,8 @@ class LiveTrackingService : Service() {
 
         val now = SystemClock.elapsedRealtime()
         val sampleAt = loc.elapsedRealtimeNanos / 1_000_000
-        if (now - sampleAt !in 0L..5_000L || sampleAt <= (_trackingData.value?.elapsedRealtimeMillis ?: -1L)) return
-        if (!loc.hasAccuracy() || loc.accuracy !in 0f..100f) return
+        if (now - sampleAt !in 0L until 30_000L || sampleAt <= (_trackingData.value?.elapsedRealtimeMillis ?: -1L)) return
+        if (!loc.hasAccuracy() || !loc.accuracy.isFinite() || loc.accuracy < 0f) return
         val accuracy = loc.accuracy
         val speedKmh = speedQuality.accept(now, sampleAt, accuracy,
             if (loc.hasSpeed()) loc.speed else null,
@@ -126,17 +130,15 @@ class LiveTrackingService : Service() {
         )
 
         _trackingData.value = data
-        recordMetrics(loc, data)
+        if (accuracy <= 35f && now - sampleAt <= 5000L) recordMetrics(loc, data) else previousFix = null
 
         // Cache location globally for SOS and Dashboard
-        prefs.lastKnownLatitude = loc.latitude
-        prefs.lastKnownLongitude = loc.longitude
         SosLocationProvider.cacheLocation(loc)
 
         _state.value = _state.value.copy(
             location = data,
             locationFresh = true,
-            locationStatus = "Live GPS Active",
+            locationStatus = if (accuracy > 100f) "Approximate location · ±${accuracy.toInt()} m" else "Location available",
             driveScore = metrics?.score(),
             distanceMetres = metrics?.distanceMetres ?: 0.0,
             maxSpeedKmh = metrics?.maxSpeedKmh ?: 0f,
@@ -205,6 +207,7 @@ class LiveTrackingService : Service() {
         when (intent?.action) {
             "STOP" -> stopSelf()
             ACTION_START -> if (!started) startTrip()
+            "FIND_LOCATION" -> if (started) requestCurrentFix()
             ACTION_CHECK_IN -> scope.launch {
                 messageLock.withLock {
                     val data = _trackingData.value
@@ -222,6 +225,19 @@ class LiveTrackingService : Service() {
             else -> if (!started) stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun requestCurrentFix() {
+        fixRequest?.cancel()
+        if (!SosLocationProvider.hasPermission(this)) return
+        val token = com.google.android.gms.tasks.CancellationTokenSource()
+        fixRequest = token
+        val request = CurrentLocationRequest.Builder().setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setMaxUpdateAgeMillis(25_000).setDurationMillis(15_000).build()
+        fused.getCurrentLocation(request, token.token).addOnSuccessListener { loc ->
+            if (fixRequest === token && loc != null) processLocation(loc)
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -250,6 +266,7 @@ class LiveTrackingService : Service() {
                 locationStatus = "Acquiring GPS satellites...")
 
             // Immediate check of last known location so UI doesn't wait with empty values
+            requestCurrentFix()
             fused.lastLocation.addOnSuccessListener { loc ->
                 if (loc != null && _trackingData.value == null) {
                     processLocation(loc)
@@ -269,6 +286,7 @@ class LiveTrackingService : Service() {
 
             // High accuracy location updates (NO waitForAccurateLocation to avoid blocking!)
             val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
+                .setWaitForAccurateLocation(false)
                 .setMinUpdateIntervalMillis(1000)
                 .setMaxUpdateDelayMillis(0)
                 .setMinUpdateDistanceMeters(0f)
@@ -289,10 +307,9 @@ class LiveTrackingService : Service() {
                 @Deprecated("Deprecated in Java")
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             }
-            runCatching {
-                systemLocationListener?.let { listener ->
-                    lm?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper())
-                    lm?.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper())
+            systemLocationListener?.let { listener ->
+                listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).forEach { provider ->
+                    runCatching { lm?.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper()) }
                 }
             }
 
@@ -304,7 +321,7 @@ class LiveTrackingService : Service() {
                         policy.locationUnavailable()
                         if (_state.value.locationFresh || _trackingData.value == null) {
                             updateNotification(null)
-                            _state.value = _state.value.copy(locationFresh = false, locationStatus = "Waiting for GPS fix...")
+                            _state.value = _state.value.copy(locationFresh = false, locationStatus = if (SosLocationProvider.enabled(this@LiveTrackingService)) "Searching for location. Move near a window or outdoors." else "Turn on device location to resume sharing")
                         }
                     }
                 }
@@ -377,13 +394,14 @@ class LiveTrackingService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
-        if (started) FamilyRepository.endTrip()
+        if (started) FamilyRepository.endTrip(_trackingData.value)
         started = false
         persistTripSummary()
         sensorManager?.unregisterListener(motionListener)
         metrics = null
         previousFix = null
         scope.cancel()
+        fixRequest?.cancel()
         fused.removeLocationUpdates(callback)
         runCatching {
             systemLocationListener?.let {

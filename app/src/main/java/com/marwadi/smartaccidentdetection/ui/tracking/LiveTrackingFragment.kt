@@ -1,6 +1,7 @@
 package com.marwadi.smartaccidentdetection.ui.tracking
 
 import android.content.Intent
+import com.marwadi.smartaccidentdetection.service.SosLocationProvider
 import com.marwadi.smartaccidentdetection.ui.family.FamilyActivity
 import android.Manifest
 import android.content.pm.PackageManager
@@ -37,7 +38,7 @@ class LiveTrackingFragment : Fragment() {
         if (_binding != null) {
             if (ready()) beginTrip() else {
                 renderSwitch(false)
-                Toast.makeText(requireContext(), "Allow precise location and SMS to share your trip", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "Allow location to share your trip. Selected SMS contacts also need SMS permission.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -84,6 +85,11 @@ class LiveTrackingFragment : Fragment() {
                 permissions.launch(tripPermissions())
             } else beginTrip()
         }
+        binding.btnRetryLocation.setOnClickListener {
+            if (!SosLocationProvider.enabled(requireContext()))
+                startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            else LiveTrackingService.refreshLocation(requireContext())
+        }
         binding.btnCheckIn.setOnClickListener { LiveTrackingService.checkIn(requireContext()) }
         binding.seekSpeedLimit.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -108,6 +114,8 @@ class LiveTrackingFragment : Fragment() {
                     binding.speedDial.setSpeed(speed)
                     binding.tvCurrentSpeed.setTextColor(ContextCompat.getColor(requireContext(),
                         if (speed != null && speed > FamilyRepository.effectiveLimit(prefs.speedLimitKmh)) R.color.speed_danger else R.color.text_primary))
+                    binding.btnRetryLocation.visibility = if (state.tripActive && !fresh) View.VISIBLE else View.GONE
+                    binding.btnRetryLocation.text = if (SosLocationProvider.enabled(requireContext())) "Find location again" else "Open location settings"
                     binding.tvTripStatus.text = state.locationStatus
                     binding.tvLiveAddress.text = if (data != null && fresh)
                         String.format(Locale.US, "%.5f, %.5f", data.lat, data.lng) else state.locationStatus
@@ -150,10 +158,23 @@ class LiveTrackingFragment : Fragment() {
         return permissions.toTypedArray()
     }
 
-    private fun ready() = tripPermissions().all {
-        ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED
+    private fun ready() = SosLocationProvider.hasPermission(requireContext()) &&
+        (Manifest.permission.SEND_SMS !in tripPermissions() ||
+            ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED)
+
+    private val locationSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (_binding != null && ready() && SosLocationProvider.enabled(requireContext())) beginTrip()
     }
+
     private fun beginTrip() {
+        if (!SosLocationProvider.enabled(requireContext())) {
+            renderSwitch(false)
+            MaterialAlertDialogBuilder(requireContext()).setTitle("Turn on device location")
+                .setMessage("Your phone needs location to share this trip.")
+                .setPositiveButton("Location settings") { _, _ -> locationSettings.launch(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                .setNegativeButton("Cancel", null).show()
+            return
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             val valid = FamilyRepository.protectedContacts().isNotEmpty() || AppDatabase.getDatabase(requireContext()).contactDao().getActiveContacts()
                 .any { it.id.toString() in prefs.familyContactIds }

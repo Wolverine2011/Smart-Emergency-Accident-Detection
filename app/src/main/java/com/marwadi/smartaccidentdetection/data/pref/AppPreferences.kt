@@ -52,7 +52,7 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putString(KEY_USER_NAME, value).apply()
 
     var userPhone: String
-        get() = prefs.getString(KEY_USER_PHONE, "") ?: ""
+        get() = com.marwadi.smartaccidentdetection.data.model.PhoneNumbers.normalize(prefs.getString(KEY_USER_PHONE, "").orEmpty()).orEmpty()
         set(value) = prefs.edit().putString(KEY_USER_PHONE, value).apply()
 
     var bloodGroup: String
@@ -129,12 +129,4 @@ class AppPreferences(context: Context) {
 
     val isGuardianArmed: Boolean
         get() = guardianDeadlineMillis > System.currentTimeMillis()
-
-    var lastKnownLatitude: Double
-        get() = prefs.getString("last_known_lat", "0.0")?.toDoubleOrNull() ?: 0.0
-        set(value) = prefs.edit().putString("last_known_lat", value.toString()).apply()
-
-    var lastKnownLongitude: Double
-        get() = prefs.getString("last_known_lng", "0.0")?.toDoubleOrNull() ?: 0.0
-        set(value) = prefs.edit().putString("last_known_lng", value.toString()).apply()
 }

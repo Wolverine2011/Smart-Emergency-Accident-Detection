@@ -4,6 +4,8 @@ class FamilyError extends Error {
   constructor(status,message) { super(message); this.status = status; }
 }
 function requireValue(ok, status, message) { if (!ok) throw new FamilyError(status,message); }
+const validPhone = phone => typeof phone === "string" && /^\+[1-9]\d{7,14}$/.test(phone) &&
+  (!phone.startsWith("+91") || /^\+91[6-9]\d{9}$/.test(phone));
 const hash = code => createHash("sha256").update(code).digest("hex");
 const uuid = value => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const range = (x,min,max) => Number.isFinite(x) && x >= min && x <= max;
@@ -29,6 +31,8 @@ async function readLinks(db, uid, includeTrips) {
   if (includeTrips) result.trips = Object.create(null);
   for (const {trip,...link} of rows) {
     if (!link.id) continue;
+    if (!validPhone(link.parentPhone)) link.parentPhone = "";
+    if (!validPhone(link.childPhone)) link.childPhone = "";
     result.links.push(link);
     if (trip) result.trips[link.childId] = trip;
   }
@@ -42,14 +46,22 @@ async function operate(db, user, op, body) {
     if (body.mode === "register") {
       requireValue(typeof body.name === "string" && body.name.trim() && body.name.length <= 60 &&
         ["normal","parent"].includes(body.role),400,"Enter a name and account type");
-      const phone = user.phone_number || body.phone || "";
+      const supplied = user.phone_number || body.phone || "";
+      const phone = validPhone(supplied) ? supplied : "";
       requireValue(typeof phone === "string" && phone.length <= 32,400,"Invalid contact number");
       await rows("INSERT INTO accounts(uid,name,role,phone,email) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(uid) DO NOTHING",
         [uid,body.name.trim(),body.role,phone,user.email || ""]);
     }
     const [me] = await rows("SELECT uid,name,role,email,phone FROM accounts WHERE uid=$1",[uid]);
     requireValue(me,404,"Account not found. Register first.");
+    if (!validPhone(me.phone)) me.phone = "";
     return me;
+  }
+  if (op === "contactPhone") {
+    requireValue(body.phone === "" || validPhone(body.phone),400,"Enter a complete contact number");
+    const [account] = await rows("UPDATE accounts SET phone=$2 WHERE uid=$1 RETURNING phone",[uid,body.phone]);
+    requireValue(account,404,"Register your account first.");
+    return account;
   }
   if (op === "links") return readLinks(db,uid,body.includeTrips === true);
   const [me] = await rows("SELECT role FROM accounts WHERE uid=$1",[uid]);
@@ -97,7 +109,7 @@ async function operate(db, user, op, body) {
   requireValue(["telemetry","safe_arrival","sos_alert","overspeed","check_in"].includes(op),404,"Unknown operation");
   const {capturedAt,latitude,longitude,speed,limit,impact,reason} = body;
   requireValue(Number.isSafeInteger(capturedAt) && range(capturedAt,1,Date.now()+300000),400,"Invalid sample time");
-  if (op !== "safe_arrival") requireValue(range(latitude,-90,90) && range(longitude,-180,180),400,"Invalid coordinates");
+  if (op !== "safe_arrival" || latitude !== undefined || longitude !== undefined) requireValue(range(latitude,-90,90) && range(longitude,-180,180),400,"Invalid coordinates");
   if (op === "telemetry" || op === "overspeed") {
     requireValue((speed == null && op === "telemetry") || range(speed,0,500),400,"Invalid speed");
     requireValue(Number.isInteger(limit) && range(limit,30,140),400,"Invalid speed limit");
@@ -105,6 +117,15 @@ async function operate(db, user, op, body) {
   if (op === "sos_alert") requireValue(range(impact,0,1000) && typeof reason === "string" && reason.length <= 120,400,"Invalid SOS details");
   const payload = {kind:op,capturedAt,latitude,longitude,speed,limit,impact,reason,
     active:op !== "safe_arrival", emergency:op === "sos_alert"};
+  if (op === "telemetry" && body.accuracy != null) {
+    requireValue(Number.isFinite(body.accuracy) && body.accuracy >= 0,400,"Invalid location accuracy");
+    payload.accuracy = body.accuracy;
+  }
+  if (op === "safe_arrival" && latitude !== undefined) {
+    const measuredAt = body.locationCapturedAt ?? capturedAt;
+    requireValue(Number.isSafeInteger(measuredAt) && range(measuredAt,1,capturedAt),400,"Invalid location time");
+    payload.locationCapturedAt = measuredAt;
+  }
   if (op !== "telemetry") {
     requireValue(uuid(body.id),400,"Event ID required");
     const inserted = await rows("INSERT INTO events VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",[uid,body.id,capturedAt,payload]);
@@ -116,7 +137,11 @@ async function operate(db, user, op, body) {
       WHERE l.driver=$1 AND l.status IN ('active','removal_requested')`,[uid,body.id]);
   }
   if (op !== "overspeed" && op !== "check_in") await rows(`INSERT INTO telemetry VALUES ($1,$2,$3) ON CONFLICT(driver) DO UPDATE
-    SET captured_at=excluded.captured_at,payload=excluded.payload WHERE telemetry.captured_at <= excluded.captured_at`,[uid,capturedAt,payload]);
+    SET captured_at=excluded.captured_at,payload=CASE
+      WHEN excluded.payload->>'kind'='safe_arrival' AND NOT (excluded.payload ? 'latitude') AND telemetry.payload ? 'latitude'
+      THEN excluded.payload || jsonb_build_object('latitude',telemetry.payload->'latitude','longitude',telemetry.payload->'longitude',
+        'locationCapturedAt',coalesce(telemetry.payload->'locationCapturedAt',telemetry.payload->'capturedAt'))
+      ELSE excluded.payload END WHERE telemetry.captured_at <= excluded.captured_at`,[uid,capturedAt,payload]);
   return {ok:true};
 }
 module.exports = {operate,FamilyError};

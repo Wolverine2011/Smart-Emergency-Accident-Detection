@@ -501,6 +501,14 @@
                     android:layout_marginTop="4dp"
                     android:text="@string/trip_coords_waiting" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRetryLocation"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Find location again"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/tvLastSpeedAlert"
                     style="@style/Text.Sos.Body"

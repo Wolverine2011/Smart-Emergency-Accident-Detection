@@ -48,7 +48,10 @@ class ContactsAdapter(
 
         fun bind(contact: EmergencyContact) {
             binding.tvContactName.text = contact.name
-            binding.tvContactPhone.text = contact.phoneNumber
+            val phone = com.marwadi.smartaccidentdetection.data.model.PhoneNumbers.normalize(contact.phoneNumber)
+            binding.tvContactPhone.text = phone ?: "Phone number not added"
+            binding.btnCallContact.isEnabled = phone != null
+            binding.btnDeleteContact.text = if (contact.id < 0) "Manage link" else binding.root.context.getString(R.string.contact_remove)
             binding.tvRelationBadge.text = contact.relation
             binding.tvContactAvatar.text = contact.name.take(1).uppercase()
             binding.btnCallContact.contentDescription =

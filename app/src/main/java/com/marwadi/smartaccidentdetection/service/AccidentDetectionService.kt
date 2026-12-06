@@ -91,11 +91,9 @@ class AccidentDetectionService : Service() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
-                if (loc != null && loc.latitude != 0.0 && loc.longitude != 0.0) {
+                if (loc != null && (loc.latitude != 0.0 || loc.longitude != 0.0)) {
                     lastLocation = loc
                     SosLocationProvider.cacheLocation(loc)
-                    prefs.lastKnownLatitude = loc.latitude
-                    prefs.lastKnownLongitude = loc.longitude
                 }
             }
         }
@@ -151,8 +149,6 @@ class AccidentDetectionService : Service() {
                 locationResult.lastLocation?.let { location ->
                     lastLocation = location
                     SosLocationProvider.cacheLocation(location)
-                    prefs.lastKnownLatitude = location.latitude
-                    prefs.lastKnownLongitude = location.longitude
                     resolveAddress(location.latitude, location.longitude)
                 }
                 val now = SystemClock.elapsedRealtime()

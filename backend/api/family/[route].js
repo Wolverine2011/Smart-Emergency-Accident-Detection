@@ -4,7 +4,7 @@ const family = require("../family");
 // boundary of /api/family. A URL with a fixed action cannot be repurposed
 // by passing a different action or operation in the request body.
 const routes = new Map([
-  ["account", ["finishAccount"]],
+  ["contact-phone", ["contactPhone"]], ["account", ["finishAccount"]],
   ["invite", ["createInvite"]],
   ["redeem", ["redeemInvite"]],
   ["approve", ["changeLink", "accept"]],

@@ -70,7 +70,7 @@ class ContactsFragment : Fragment() {
         // Scoped to the view so a recreated view does not stack a second collector.
         viewLifecycleOwner.lifecycleScope.launch {
             combine(db.contactDao().getAllContacts(), FamilyRepository.links) { local, _ ->
-                (FamilyRepository.protectedContacts() + local).distinctBy { PhoneNumbers.normalize(it.phoneNumber) }
+                (FamilyRepository.protectedContacts() + local).distinctBy { PhoneNumbers.normalize(it.phoneNumber) ?: "contact:${it.id}" }
             }.collectLatest { contacts ->
                 if (_binding == null) return@collectLatest
                 binding.tvContactsCountSubtitle.text = getString(R.string.contacts_count, contacts.size)

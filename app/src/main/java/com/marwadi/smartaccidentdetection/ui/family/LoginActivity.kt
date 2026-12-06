@@ -62,7 +62,6 @@ class LoginActivity : AppCompatActivity() {
     private var authTab = "phone"       // "phone" or "email"
     private var verificationId: String? = null
     private var resendToken: PhoneAuthProvider.ForceResendingToken? = null
-    private var otpSendCount = 0
     private var countDownTimer: CountDownTimer? = null
     private var busy = false
     private var requestedPhone = ""
@@ -160,7 +159,6 @@ class LoginActivity : AppCompatActivity() {
         savedInstanceState?.let {
             verificationId = it.getString("verificationId")
             requestedPhone = it.getString("requestedPhone").orEmpty()
-            otpSendCount = it.getInt("otpSendCount", 0)
             accountType = it.getString("accountType", "normal")!!
             mode = it.getString("mode", "register")!!
             authTab = it.getString("authTab", "phone")!!
@@ -171,6 +169,7 @@ class LoginActivity : AppCompatActivity() {
         applyInsets()
         wireButtons()
         refreshToggleStates()
+        btnVerify.isEnabled = verificationId != null
         animateEntrance()
 
         if (retryAt > android.os.SystemClock.elapsedRealtime()) {
@@ -182,7 +181,7 @@ class LoginActivity : AppCompatActivity() {
 
         // Warn if Firebase is not configured
         if (!FamilyRepository.configured) {
-            tvStatus.text = "Firebase not initialized. You can use Direct Login below for full access."
+            tvStatus.text = "Sign-in is unavailable. Check the Firebase configuration for this app."
             tvStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
         }
     }
@@ -337,14 +336,8 @@ class LoginActivity : AppCompatActivity() {
         content.post { content.staggerIn(initialDelayMs = 180L, stepMs = 65L, riseDp = 24f) }
     }
 
-    private fun getNormalizedPhone(): String {
-        var value = etPhone.text.toString().replace(Regex("[\\s()-]"), "")
-        if (value.startsWith("0")) value = value.substring(1)
-        if (!value.startsWith("+")) {
-            value = if (value.length == 10) "+91$value" else "+$value"
-        }
-        return value
-    }
+    private fun getNormalizedPhone() =
+        com.marwadi.smartaccidentdetection.data.model.PhoneNumbers.normalize(etPhone.text.toString()).orEmpty()
 
     // =========================================================================
     // 1. EMAIL & PASSWORD AUTHENTICATION
@@ -459,7 +452,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun sendCode() {
         if (!FamilyRepository.configured || busy) return
-        if (otpSendCount >= 2 && android.os.SystemClock.elapsedRealtime() < retryAt) return
+        if (android.os.SystemClock.elapsedRealtime() < retryAt) return
 
         val value = getNormalizedPhone()
         if (!value.matches(Regex("\\+[1-9][0-9]{7,14}"))) {
@@ -482,25 +475,12 @@ class LoginActivity : AppCompatActivity() {
         requestedPhone = value
         verificationId = null
         busy = true
-        otpSendCount++
-
-        // Cooldown rule:
-        // 1st OTP send: Instant resend available (0s delay)
-        // 2nd OTP send & beyond: 30s rest timer
-        if (otpSendCount >= 2) {
-            retryAt = android.os.SystemClock.elapsedRealtime() + 30000L
-            startCooldownTimer(30)
-        } else {
-            retryAt = 0L
-            btnSendOtp.isEnabled = true
-            btnSendOtp.alpha = 1f
-            btnSendOtp.text = "Resend OTP"
-        }
-
+        etOtp.text?.clear()
         setLoadingState(true, "Requesting SMS verification code...")
 
         val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
             override fun onVerificationCompleted(credential: PhoneAuthCredential) {
+                if (getNormalizedPhone() != value || authTab != "phone") return
                 busy = false
                 tvStatus.text = "Number auto-verified by Android Play Services."
                 signInWithPhoneCredential(credential)
@@ -517,11 +497,8 @@ class LoginActivity : AppCompatActivity() {
                 verificationId = id
                 resendToken = token
                 setLoadingState(false, "Code dispatched to $requestedPhone. Enter the SMS code to continue.")
-                if (otpSendCount < 2) {
-                    btnSendOtp.isEnabled = true
-                    btnSendOtp.alpha = 1f
-                    btnSendOtp.text = "Resend OTP"
-                }
+                retryAt = android.os.SystemClock.elapsedRealtime() + 30_000L
+                startCooldownTimer(30)
             }
         }
 
@@ -558,27 +535,20 @@ class LoginActivity : AppCompatActivity() {
 
     private fun handleVerificationError(error: FirebaseException) {
         val raw = error.localizedMessage.orEmpty()
+        val code = (error as? FirebaseAuthException)?.errorCode.orEmpty()
         val errorMsg = when {
-            raw.contains("CONFIGURATION_NOT_FOUND", true) ->
-                "Phone sign-in is not enabled in Firebase Console. Use another sign-in method."
-            error is FirebaseTooManyRequestsException || raw.contains("TOO_MANY_REQUESTS", true) ->
-                "Daily SMS quota reached (Firebase free tier limit). Try later or use another sign-in method."
-            error is FirebaseAuthInvalidCredentialsException ->
-                "Invalid mobile number format. Check number and try again."
-            raw.contains("app is not authorized", true) || raw.contains("MISSING_ACTIVITY", true) ->
-                "Firebase verification error: Add debug SHA-1 to Firebase Console."
-            else ->
-                "SMS delivery delayed/blocked by carrier: ${error.localizedMessage ?: "Network error"}"
+            raw.contains("billing", true) -> "SMS sign-in requires billing on this Firebase project. Use Google or email for now."
+            raw.contains("region", true) -> "SMS sign-in is unavailable for this country. Use Google or email."
+            code == "ERROR_OPERATION_NOT_ALLOWED" || raw.contains("CONFIGURATION_NOT_FOUND", true) ->
+                "Phone sign-in is unavailable for this project. Use Google or email."
+            error is FirebaseTooManyRequestsException -> "Too many SMS attempts. Wait before trying again or use Google or email."
+            code == "ERROR_INVALID_PHONE_NUMBER" -> "Enter a valid mobile number with its country code."
+            else -> "Firebase could not start phone verification. Check your connection or use Google or email."
         }
         tvStatus.text = errorMsg
         tvStatus.setTextColor(ContextCompat.getColor(this, R.color.sos))
 
-        // If 1st send, ensure resend button is immediately available
-        if (otpSendCount < 2) {
-            btnSendOtp.isEnabled = true
-            btnSendOtp.alpha = 1f
-            btnSendOtp.text = "Resend OTP"
-        }
+        btnSendOtp.text = "Send OTP"
     }
 
     private fun verifyCode() {
@@ -591,7 +561,7 @@ class LoginActivity : AppCompatActivity() {
         }
         tilOtp.error = null
 
-        val id = verificationId
+        val id = verificationId?.takeIf { getNormalizedPhone() == requestedPhone }
         if (id != null) {
             // Real SMS or Firebase Console Test number verification
             signInWithPhoneCredential(PhoneAuthProvider.getCredential(id, code))
@@ -627,8 +597,7 @@ class LoginActivity : AppCompatActivity() {
         val finalName = name.ifBlank { etName.text.toString().trim() }
             .ifBlank { FirebaseAuth.getInstance().currentUser?.displayName.orEmpty() }
             .ifBlank { "User" }
-        val finalPhone = phoneNum.ifBlank { getNormalizedPhone() }
-            .ifBlank { FirebaseAuth.getInstance().currentUser?.phoneNumber.orEmpty() }
+        val finalPhone = FirebaseAuth.getInstance().currentUser?.phoneNumber ?: phoneNum
         val finalEmail = emailAddr.ifBlank { etEmail.text.toString().trim() }
             .ifBlank { FirebaseAuth.getInstance().currentUser?.email.orEmpty() }
 
@@ -666,8 +635,8 @@ class LoginActivity : AppCompatActivity() {
         btnTypeParent.isEnabled = !loading
         btnTabPhone.isEnabled = !loading
         btnTabEmail.isEnabled = !loading
-        btnSendOtp.isEnabled = !loading && (otpSendCount < 2 || android.os.SystemClock.elapsedRealtime() >= retryAt)
-        btnVerify.isEnabled = !loading
+        btnSendOtp.isEnabled = !loading && android.os.SystemClock.elapsedRealtime() >= retryAt
+        btnVerify.isEnabled = !loading && verificationId != null
         btnVerify.alpha = if (loading) 0.5f else 1f
         btnEmailSubmit.isEnabled = !loading
         btnEmailSubmit.alpha = if (loading) 0.5f else 1f
@@ -691,7 +660,6 @@ class LoginActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("verificationId", verificationId)
         outState.putString("requestedPhone", requestedPhone)
-        outState.putInt("otpSendCount", otpSendCount)
         outState.putLong("retryAt", retryAt)
         outState.putString("accountType", accountType)
         outState.putString("mode", mode)
