@@ -1,7 +1,7 @@
 const {getApps,initializeApp,cert} = require("firebase-admin/app");
 const {getAuth} = require("firebase-admin/auth");
 const {getMessaging} = require("firebase-admin/messaging");
-const {transaction} = require("../db");
+const {database,transaction} = require("../db");
 const {operate,FamilyError} = require("../family");
 
 function firebase() {
@@ -55,7 +55,8 @@ module.exports = async (req,res) => {
     if (user.firebase?.sign_in_provider === "anonymous") throw new FamilyError(403,"Sign in with your account");
     const {op,data={}} = req.body || {};
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new FamilyError(400,"Expected an object");
-    const result = await transaction(client => operate(client,user,op,data));
+    const result = op === "links" ? await operate(database(),user,op,data)
+      : await transaction(client => operate(client,user,op,data));
     if (op === "overspeed") await notifyParents(user.uid,data);
     return res.status(200).json(result);
   } catch (err) {

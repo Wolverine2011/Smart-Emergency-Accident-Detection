@@ -24,6 +24,8 @@ Android sends a Firebase ID token as a Bearer credential to named POST endpoints
 
 ## Operations and rollout
 
+The parent dashboard posts `{"includeTrips":true}` to `/api/family/links` while visible. The response contains the caller's links and a `trips` object keyed by approved driver ID. Each entry includes the latest telemetry and up to ten recent events, including check-ins. Omitting the flag returns only links. The production Vercel functions use Singapore (`sin1`) alongside the Neon database.
+
 | Operation | Behavior |
 | --- | --- |
 | `finishAccount` | Register or load the verified Firebase user's family profile. Registration preserves an existing role. |

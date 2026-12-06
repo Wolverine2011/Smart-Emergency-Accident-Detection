@@ -43,6 +43,8 @@ data class FamilyLink(
     val protected: Boolean get() = status == "active" || status == "removal_requested"
 }
 
+data class FamilyTrips(val byDriver: JsonObject, val refreshedAt: Long)
+
 /** The backend owns identities and link permissions. Local copies preserve SOS contacts offline. */
 object FamilyRepository {
     private lateinit var context: Context
@@ -51,6 +53,9 @@ object FamilyRepository {
     private var listener: Job? = null
     private val mutableLinks = MutableStateFlow<List<FamilyLink>>(emptyList())
     val links = mutableLinks.asStateFlow()
+    private val mutableTrips = MutableStateFlow<FamilyTrips?>(null)
+    val trips = mutableTrips.asStateFlow()
+    private var dashboardViewers = 0
     val status = MutableStateFlow("Family connection initializing...")
     private var telemetryPending = false
     private var lastUpload = 0L
@@ -79,6 +84,7 @@ object FamilyRepository {
         listener?.cancel()
         listener = null
         mutableLinks.value = emptyList()
+        mutableTrips.value = null
         local.edit().clear().apply()
         if (configured) {
             runCatching { FirebaseAuth.getInstance().signOut() }
@@ -135,8 +141,6 @@ object FamilyRepository {
     suspend fun call(function: String, data: Map<String, Any> = emptyMap()): Map<*, *> =
         gson.fromJson(request(function, data), Map::class.java)
 
-    suspend fun trip(driver: String): JsonObject = request("trip", mapOf("childId" to driver, "includeCheckIns" to true))
-
     suspend fun finishAccountDirect(mode: String, displayName: String, phoneNum: String, accountRole: String, emailAddr: String = "") {
         val user = FirebaseAuth.getInstance().currentUser
         check(user != null && !user.isAnonymous) { "Sign in with your verified account." }
@@ -149,6 +153,7 @@ object FamilyRepository {
         if (!ready) {
             listener?.cancel()
             mutableLinks.value = emptyList()
+            mutableTrips.value = null
             local.edit().clear().apply()
         }
         local.edit().putString("apiOrigin", BuildConfig.FAMILY_API_BASE_URL).putString("readyUid", user.uid).putString("role", result["role"] as String)
@@ -163,6 +168,16 @@ object FamilyRepository {
         finishAccountDirect(mode, displayName, cleanPhone, accountRole)
     }
 
+    fun openDashboard() {
+        dashboardViewers++
+        connect()
+    }
+
+    fun closeDashboard() {
+        dashboardViewers--
+        if (dashboardViewers == 0) mutableTrips.value = null
+    }
+
     fun connect() {
         if (!ready) return
         val currentUid = uid ?: return
@@ -170,14 +185,22 @@ object FamilyRepository {
         listener = scope.launch {
             while (isActive && ready && uid == currentUid) {
                 try {
-                    val json = request("links", owner = currentUid).getAsJsonArray("links")
-                    val incoming = gson.fromJson(json, Array<FamilyLink>::class.java).toList()
-                    mutableLinks.value = incoming
-                    local.edit().putString("links", gson.toJson(incoming)).apply()
+                    val includeTrips = dashboardViewers > 0 && role == "parent"
+                    val result = request("links", if (includeTrips) mapOf("includeTrips" to true) else emptyMap(), currentUid)
+                    val incoming = gson.fromJson(result.getAsJsonArray("links"), Array<FamilyLink>::class.java).toList()
+                    if (incoming != mutableLinks.value) {
+                        mutableLinks.value = incoming
+                        local.edit().putString("links", gson.toJson(incoming)).apply()
+                    }
+                    mutableTrips.value = if (includeTrips && dashboardViewers > 0)
+                        result.getAsJsonObject("trips")?.let { FamilyTrips(it, System.currentTimeMillis()) } else null
                     status.value = "Family connections synced"
                     flushEvents(currentUid)
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { status.value = e.localizedMessage ?: "Family service unavailable" }
+                catch (e: Exception) {
+                    mutableTrips.value = null
+                    status.value = e.localizedMessage ?: "Family service unavailable"
+                }
                 delay(5000)
             }
         }
@@ -186,7 +209,12 @@ object FamilyRepository {
 
     fun saveToken(token: String) {
         val owner = uid ?: return
-        if (ready) scope.launch { runCatching { request("device", mapOf("token" to token), owner) } }
+        if (ready && token != local.getString("registeredToken", null)) scope.launch {
+            runCatching {
+                request("device", mapOf("token" to token), owner)
+                local.edit().putString("registeredToken",token).apply()
+            }
+        }
     }
 
     fun protectedContacts(): List<EmergencyContact> {

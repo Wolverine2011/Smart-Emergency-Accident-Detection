@@ -7,6 +7,33 @@ function requireValue(ok, status, message) { if (!ok) throw new FamilyError(stat
 const hash = code => createHash("sha256").update(code).digest("hex");
 const uuid = value => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const range = (x,min,max) => Number.isFinite(x) && x >= min && x <= max;
+// Both trip readers use the same indexed, bounded history for each approved driver.
+const tripFields = includeCheckIns => `
+  (SELECT payload FROM telemetry WHERE driver=l.driver) AS telemetry,
+  (SELECT coalesce(jsonb_agg(payload ORDER BY captured_at DESC,id DESC),'[]') FROM
+    (SELECT payload,captured_at,id FROM events WHERE driver=l.driver ${includeCheckIns ? "" : "AND payload->>'kind' <> 'check_in'"}
+     ORDER BY captured_at DESC,id DESC LIMIT 10) recent) AS events`;
+
+async function readLinks(db, uid, includeTrips) {
+  const tripColumn = includeTrips ? `, CASE WHEN me.role='parent' AND l.parent=me.uid
+    AND l.status IN ('active','removal_requested') THEN
+    (SELECT to_jsonb(trip) FROM (SELECT ${tripFields(true)}) trip) END AS trip` : "";
+  const {rows} = await db.query(`SELECT l.id,l.parent AS "parentId",l.driver AS "childId",p.name AS "parentName",
+    p.phone AS "parentPhone",d.name AS "childName",d.phone AS "childPhone",l.status,l.speed_limit AS "speedLimit",
+    1 AS "consentVersion" ${tripColumn}
+    FROM accounts me LEFT JOIN links l ON (l.parent=me.uid OR l.driver=me.uid) AND l.status<>'removed'
+    LEFT JOIN accounts p ON p.uid=l.parent LEFT JOIN accounts d ON d.uid=l.driver
+    WHERE me.uid=$1 ORDER BY l.id`,[uid]);
+  requireValue(rows.length,404,"Register your account first.");
+  const result = {links:[]};
+  if (includeTrips) result.trips = Object.create(null);
+  for (const {trip,...link} of rows) {
+    if (!link.id) continue;
+    result.links.push(link);
+    if (trip) result.trips[link.childId] = trip;
+  }
+  return result;
+}
 async function operate(db, user, op, body) {
   const uid = user.uid;
   const rows = async (sql,params) => (await db.query(sql,params)).rows;
@@ -24,6 +51,7 @@ async function operate(db, user, op, body) {
     requireValue(me,404,"Account not found. Register first.");
     return me;
   }
+  if (op === "links") return readLinks(db,uid,body.includeTrips === true);
   const [me] = await rows("SELECT role FROM accounts WHERE uid=$1",[uid]);
   requireValue(me,404,"Register your account first.");
   if (op === "createInvite") {
@@ -45,12 +73,6 @@ async function operate(db, user, op, body) {
     requireValue(link,409,"A family link already exists");
     return link;
   }
-  if (op === "links") {
-    return {links:await rows(`SELECT l.id,parent AS "parentId",driver AS "childId",p.name AS "parentName",
-      p.phone AS "parentPhone",d.name AS "childName",d.phone AS "childPhone",l.status,speed_limit AS "speedLimit",1 AS "consentVersion"
-      FROM links l JOIN accounts p ON p.uid=l.parent JOIN accounts d ON d.uid=l.driver
-      WHERE (parent=$1 OR driver=$1) AND status<>'removed' ORDER BY l.id`,[uid])};
-  }
   if (op === "changeLink") {
     requireValue(uuid(body.id),400,"Invalid link");
     const [link] = await rows('SELECT parent AS "parentId",driver AS "childId",status FROM links WHERE id=$1 AND (parent=$2 OR driver=$2) FOR UPDATE',[body.id,uid]);
@@ -62,10 +84,8 @@ async function operate(db, user, op, body) {
     return {ok:true};
   }
   if (op === "trip") {
-    const [trip] = await rows(`SELECT (SELECT payload FROM telemetry WHERE driver=l.driver) AS telemetry,
-      (SELECT coalesce(jsonb_agg(payload ORDER BY captured_at DESC),'[]') FROM
-        (SELECT payload,captured_at FROM events WHERE driver=l.driver AND ($3::boolean OR payload->>'kind' <> 'check_in') ORDER BY captured_at DESC LIMIT 10) recent) AS events
-      FROM links l WHERE parent=$1 AND driver=$2 AND status IN ('active','removal_requested')`,[uid,body.childId,body.includeCheckIns === true]);
+    const [trip] = await rows(`SELECT ${tripFields(body.includeCheckIns === true)}
+      FROM links l WHERE parent=$1 AND driver=$2 AND status IN ('active','removal_requested')`,[uid,body.childId]);
     requireValue(trip,403,"Trip sharing unavailable");
     return trip;
   }

@@ -22,6 +22,10 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
   const {id} = await run("parent","redeemInvite",{code});
   await assert.rejects(run("other","redeemInvite",{code}),{status:404});
   const read = uid=>run(uid,"trip",{childId:"driver"});
+  const overview = uid=>run(uid,"links",{includeTrips:true});
+  await assert.rejects(overview("unregistered"),{status:404});
+  assert.equal((await overview("parent")).links[0].status,"pending");
+  assert.deepEqual(Object.keys((await overview("parent")).trips),[]);
   await assert.rejects(read("parent"),{status:403});
   await assert.rejects(run("parent","changeLink",{id,action:"accept"}),{status:403});
   await run("driver","changeLink",{id,action:"accept"});
@@ -35,6 +39,18 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
   await run("driver","check_in",checkIn);
   const dashboard = await run("parent","trip",{childId:"driver",includeCheckIns:true});
   assert.deepEqual(dashboard.events.map(e=>e.kind),["check_in"]);
+  assert.deepEqual((await overview("parent")).trips.driver,dashboard);
+  assert.deepEqual(Object.keys((await overview("driver")).trips),[]);
+  assert.deepEqual(Object.keys((await overview("other")).trips),[]);
+  assert.equal((await run("parent","links")).trips,undefined);
+  await run("second","finishAccount",{mode:"register",role:"normal",name:"Second driver"});
+  const secondInvite = await run("second","createInvite");
+  const secondLink = await run("parent","redeemInvite",secondInvite);
+  assert.deepEqual(Object.keys((await overview("parent")).trips),["driver"]);
+  await run("second","changeLink",{id:secondLink.id,action:"accept"});
+  const combined = await overview("parent");
+  assert.deepEqual(combined.trips.second,{events:[],telemetry:null});
+  assert.deepEqual(combined.trips.driver,dashboard);
   assert.equal(dashboard.telemetry.speed,65);
   assert.equal((await read("parent")).events.length,0); // Older clients only understand speed, SOS and arrival.
   await assert.rejects(run("other","trip",{childId:"driver",includeCheckIns:true}),{status:403});
@@ -48,6 +64,8 @@ test("accounts, single-use invitations, consent, trip events and removal",async 
   assert.equal((await read("parent")).events.length,3);
   await assert.rejects(read("other"),{status:403});
   await run("driver","changeLink",{id,action:"requestRemoval"});
+  assert.equal((await overview("parent")).trips.driver.telemetry.active,false);
   await run("parent","changeLink",{id,action:"approveRemoval"});
+  assert.deepEqual(Object.keys((await overview("parent")).trips),["second"]);
   await assert.rejects(read("parent"),{status:403});
 });

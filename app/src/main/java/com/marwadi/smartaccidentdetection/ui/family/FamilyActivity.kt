@@ -112,15 +112,16 @@ class FamilyActivity : AccountScreen() {
     override fun onStart() {
         super.onStart()
         if (!FamilyRepository.ready) return
-        FamilyRepository.connect()
+        FamilyRepository.openDashboard()
         linksJob = lifecycleScope.launch {
-            launch { FamilyRepository.links.collect { render(it) } }
-
+            FamilyRepository.links.collect { render(it) }
         }
     }
 
     override fun onStop() {
-        linksJob?.cancel(); watchers.forEach { it.cancel() }; watchers.clear()
+        linksJob?.let { it.cancel(); FamilyRepository.closeDashboard() }
+        linksJob = null
+        watchers.forEach { it.cancel() }; watchers.clear()
         super.onStop()
     }
 
@@ -204,12 +205,18 @@ class FamilyActivity : AccountScreen() {
                 ?: Toast.makeText(this,"No shared location available",Toast.LENGTH_SHORT).show()
         }
         watchers.add(lifecycleScope.launch {
-            while (isActive) {
+            FamilyRepository.trips.collect { snapshot ->
                 try {
-                    val result = FamilyRepository.trip(link.childId)
+                    val result = snapshot?.byDriver?.getAsJsonObject(link.childId)
+                    if (result == null) {
+                        location = null
+                        live.text = "Waiting for a current trip update…"
+                        history.text = ""
+                        return@collect
+                    }
                     val fix = result["telemetry"]?.takeUnless { it.isJsonNull }?.asJsonObject
                     val captured = fix?.get("capturedAt")?.asLong ?: 0L
-                    val age = System.currentTimeMillis() - captured
+                    val age = snapshot.refreshedAt - captured
                     val speed = fix?.get("speed")?.takeUnless { it.isJsonNull }?.asDouble?.toInt()
                     live.text = when {
                         fix == null -> "No trip shared yet"
@@ -238,7 +245,6 @@ class FamilyActivity : AccountScreen() {
                     live.text = "Trip updates unavailable"
                     history.text = ""
                 }
-                delay(5000)
             }
         })
     }
